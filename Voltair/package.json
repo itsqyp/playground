@@ -1,13 +1,17 @@
 {
   "name": "voltair",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "A compact systems engineering and data processing project",
+  "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/index.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "keywords": [
+    "compression",
+    "trie",
+    "systems-engineering",
+    "concurrency"
+  ],
+  "author": "Abir",
+  "license": "MIT"
 }
