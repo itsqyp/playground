@@ -191,3 +191,9 @@ Voltair is an educational systems engineering project. Its distributed systems c
 Voltair Stream does not provide production-grade replication or fault tolerance. Voltair Object Store does not implement distributed storage or data replication.
 
 The focus is on understanding and implementing the fundamental ideas behind these systems rather than reproducing their full production architectures.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Md. Abir Ebna Anowar.
