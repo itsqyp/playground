@@ -93,6 +93,63 @@ async function getObject(bucket, objectId) {
   return fs.readFile(dataPath);
 }
 
+// Retrieve metadata without reading the binary object.
+async function getMetadata(bucket, objectId) {
+  const { metadataPath } = getObjectPaths(bucket, objectId);
+
+  const content = await fs.readFile(metadataPath, "utf8");
+
+  return JSON.parse(content);
+}
+
+// List all objects in a bucket.
+async function listObjects(bucket) {
+  const bucketPath = getBucketPath(bucket);
+
+  let files;
+
+  try {
+    files = await fs.readdir(bucketPath);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return [];
+    }
+
+    throw error;
+  }
+
+  const metadataFiles = files.filter((file) => file.endsWith(".json"));
+
+  const objects = await Promise.all(
+    metadataFiles.map(async (file) => {
+      const filePath = path.join(bucketPath, file);
+      const content = await fs.readFile(filePath, "utf8");
+
+      return JSON.parse(content);
+    }),
+  );
+
+  return objects;
+}
+
+// Delete an object's data and metadata.
+async function deleteObject(bucket, objectId) {
+  const { dataPath, metadataPath } = getObjectPaths(bucket, objectId);
+
+  // Check that both files exist before deleting either.
+  await fs.access(dataPath);
+  await fs.access(metadataPath);
+
+  await fs.rm(dataPath);
+  await fs.rm(metadataPath);
+
+  return {
+    bucket,
+    objectId,
+    deleted: true,
+  };
+}
+
 module.exports = {
   putObject,
   getObject,
