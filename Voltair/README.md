@@ -1,6 +1,6 @@
 # Playground
 
-Today 14 december is the day I finally cracked my medical exam. And a congratulation from a person that I never imagined in any possible situations. On this day I am done with my first playing. Many More to come...
+Today 14 december is the day I finally cracked my medical exam. And a congratulation from a person that I never imagined in any possible situations. On this day I am done with my first playing. Voltair. Many More to come...
 
 # Voltair
 
@@ -113,7 +113,7 @@ Runtime data is stored locally and excluded from version control.
 Clone the repository and install dependencies:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/itsqyp/playground.git
 cd Voltair
 npm install
 ```
