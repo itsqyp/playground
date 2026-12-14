@@ -153,4 +153,7 @@ async function deleteObject(bucket, objectId) {
 module.exports = {
   putObject,
   getObject,
+  getMetadata,
+  listObjects,
+  deleteObject,
 };
