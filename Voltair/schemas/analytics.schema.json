@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Voltair Data Engineering Result",
+  "type": "object",
+  "properties": {
+    "partitionCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "leftRecordCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rightRecordCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "matchCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "character": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "leftPosition": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rightPosition": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "partition": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["character", "leftPosition", "rightPosition", "partition"],
+        "additionalProperties": false
+      }
+    },
+    "partitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "leftCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rightCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["partition", "leftCount", "rightCount", "matchCount"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "partitionCount",
+    "leftRecordCount",
+    "rightRecordCount",
+    "matchCount",
+    "matches",
+    "partitions"
+  ],
+  "additionalProperties": false
+}
