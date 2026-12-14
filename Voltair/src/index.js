@@ -1,62 +1,130 @@
 const fs = require("node:fs/promises");
+const path = require("node:path");
+const { Worker } = require("node:worker_threads");
+const zlib = require("node:zlib");
 
-const Trie = require("./structures/Trie");
-const { compress, decompress } = require("./compression/compressor");
+const MemoryPool = require("./memory/MemoryPool");
+
+function runWorker(task, text, resources) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(path.join(__dirname, "workers", "processor.js"), {
+      workerData: {
+        task,
+        text,
+        ...resources,
+      },
+    });
+
+    let receivedMessage = false;
+
+    worker.once("message", (message) => {
+      receivedMessage = true;
+
+      if (message.error) {
+        reject(new Error(message.error));
+      } else {
+        resolve(message);
+      }
+    });
+
+    worker.once("error", reject);
+
+    worker.once("exit", (code) => {
+      if (code !== 0) {
+        reject(new Error(`Worker stopped with exit code ${code}`));
+      } else if (!receivedMessage) {
+        reject(new Error("Worker exited without returning a result"));
+      }
+    });
+  });
+}
 
 async function main() {
   try {
-    // 1. Read input files
-    const file1 = await fs.readFile("sample1.txt", "utf8");
-    const file2 = await fs.readFile("sample2.txt", "utf8");
+    const file1 = await fs.readFile(
+      path.join(__dirname, "../sample1.txt"),
+      "utf8",
+    );
 
-    console.log("\n========== VOLTAIR ==========\n");
+    const file2 = await fs.readFile(
+      path.join(__dirname, "../sample2.txt"),
+      "utf8",
+    );
 
-    console.log("File 1:", file1);
-    console.log("File 2:", file2);
-
-    // 2. Combine the text
     const combinedText = file1 + file2;
 
-    console.log("\nCombined text:", combinedText);
+    // Preallocate shared memory
+    const memoryPool = new MemoryPool();
 
-    // 3. Store combined text in Trie
-    const trie = new Trie();
+    const resources = memoryPool.getSharedResources();
 
-    trie.insert(combinedText);
+    // Execute both tasks concurrently
+    const [trieMessage, compressionMessage] = await Promise.all([
+      runWorker("trie", combinedText, resources),
+      runWorker("compression", combinedText, resources),
+    ]);
 
-    console.log("\n========== TRIE ==========\n");
+    // Read and release memory slots
+    const trieBuffer = memoryPool.readAndRelease(trieMessage.slot);
 
-    console.log("Text stored successfully:", trie.search(combinedText));
+    const compressedBuffer = memoryPool.readAndRelease(compressionMessage.slot);
 
-    console.log("Prefix 'abbb':", trie.startsWith("abbb"));
+    // Restore Trie result
+    const trieResult = JSON.parse(trieBuffer.toString("utf8"));
 
-    // 4. Compress the text
-    const compressedData = compress(combinedText);
+    // Verify compression
+    const restoredText = zlib.inflateSync(compressedBuffer).toString("utf8");
 
-    console.log("\n========== COMPRESSION ==========\n");
+    const integrityPassed = restoredText === combinedText;
+
+    // Final console output
+    console.log("\n========== VOLTAIR PHASE 2 ==========\n");
+
+    console.log("Combined text:", combinedText);
+
+    console.log("\n--- Worker Threads ---");
+
+    console.log("Trie worker:", trieResult.search ? "COMPLETED" : "FAILED");
+    console.log(
+      "Compression worker:",
+      integrityPassed ? "COMPLETED" : "FAILED",
+    );
+
+    console.log("\n--- Trie Results ---");
+
+    console.log("Text found:", trieResult.search);
+    console.log("Prefix found:", trieResult.prefix);
+
+    console.log("\n--- Memory Pool ---");
 
     console.log(
-      "Original size:",
-      Buffer.byteLength(combinedText, "utf8"),
+      "Allocated data memory:",
+      resources.slotCount * resources.slotSize,
       "bytes",
     );
-    console.log("Compressed size:", compressedData.length, "bytes");
+    console.log("Trie result slot:", trieMessage.slot);
+    console.log("Compression result slot:", compressionMessage.slot);
 
-    console.log("Compressed buffer:", compressedData);
+    console.log("Trie result bytes:", trieMessage.length);
+    console.log("Compressed result bytes:", compressionMessage.length);
 
-    // 5. Decompress and verify
-    const restoredText = decompress(compressedData);
+    console.log("\n--- Compression ---");
 
-    console.log("\n========== VERIFICATION ==========\n");
-
+    console.log("Original text:", combinedText);
     console.log("Restored text:", restoredText);
+    console.log("Integrity:", integrityPassed ? "PASSED" : "FAILED");
 
-    console.log(
-      "Data integrity:",
-      restoredText === combinedText ? "PASSED" : "FAILED",
-    );
+    console.log("\n--- Synchronization ---");
+
+    console.log("Mutex:", "ENABLED");
+    console.log("Shared memory:", "ENABLED");
+    console.log("Workers:", "COMPLETED");
 
     console.log("\n========== END ==========\n");
+
+    if (!integrityPassed || !trieResult.search) {
+      process.exitCode = 1;
+    }
   } catch (error) {
     console.error("Voltair error:", error.message);
     process.exitCode = 1;
