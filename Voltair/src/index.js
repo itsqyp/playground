@@ -8,6 +8,12 @@ const calculatePort = require("./utils/portCalculator");
 
 const startHttpServer = require("./networking/server");
 const startGrpcServer = require("./networking/grpcServer");
+const hashJoin = require("./data/hashJoin");
+
+const {
+  validateRecords,
+  validateAnalyticsResult,
+} = require("./utils/validator");
 
 function runWorker(task, text, resources) {
   return new Promise((resolve, reject) => {
@@ -57,6 +63,32 @@ async function main() {
     );
 
     const combinedText = file1 + file2;
+    // 1. Convert file contents into structured records
+
+    const datasetA = Array.from(file1, (character, position) => ({
+      character,
+      position,
+      source: "sample1",
+    }));
+
+    const datasetB = Array.from(file2, (character, position) => ({
+      character,
+      position,
+      source: "sample2",
+    }));
+
+    // 2. Validate incoming datasets
+
+    validateRecords(datasetA);
+    validateRecords(datasetB);
+
+    // 3. Perform partitioned hash join
+
+    const dataEngineeringResult = hashJoin(datasetA, datasetB, 3);
+
+    // 4. Validate outgoing analytics result
+
+    validateAnalyticsResult(dataEngineeringResult);
 
     // 2. Create memory pool
     const memoryPool = new MemoryPool();
@@ -106,6 +138,7 @@ async function main() {
         compressedData: result.compressedData.toString("base64"),
         asciiSum: result.asciiSum,
         httpPort: result.httpPort,
+        dataEngineeringResult: dataEngineeringResult,
       },
       port,
     );
