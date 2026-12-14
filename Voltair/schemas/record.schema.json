@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Voltair Character Record",
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "type": "string",
+      "enum": ["sample1", "sample2"]
+    }
+  },
+  "required": ["character", "position", "source"],
+  "additionalProperties": false
+}
