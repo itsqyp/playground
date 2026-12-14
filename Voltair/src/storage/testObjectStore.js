@@ -1,12 +1,17 @@
 const fs = require("fs/promises");
 const path = require("path");
 
-const { putObject, getObject } = require("./objectStore");
+const {
+  putObject,
+  getObject,
+  getMetadata,
+  listObjects,
+  deleteObject,
+} = require("./objectStore");
 
 const { compress, decompress } = require("../compression/compressor");
 
 async function main() {
-  // Read the original input files.
   const file1 = await fs.readFile(
     path.join(__dirname, "../../sample1.txt"),
     "utf8",
@@ -18,17 +23,11 @@ async function main() {
   );
 
   const originalText = file1 + file2;
-
-  // Compress using Voltair's existing compression module.
   const compressedBuffer = compress(originalText);
 
-  console.log("--- Original Data ---");
-  console.log(originalText);
+  // 1. Store object.
+  console.log("\n--- PUT OBJECT ---");
 
-  console.log("\nOriginal size:", Buffer.byteLength(originalText));
-  console.log("Compressed size:", compressedBuffer.length);
-
-  // Store the compressed Buffer.
   const metadata = await putObject({
     bucket: "voltair-results",
     data: compressedBuffer,
@@ -36,25 +35,50 @@ async function main() {
     contentType: "application/octet-stream",
   });
 
-  console.log("\n--- Object Stored ---");
-  console.log(JSON.stringify(metadata, null, 2));
+  console.log(metadata);
 
-  // Retrieve the stored Buffer.
+  // 2. Retrieve binary object.
+  console.log("\n--- GET OBJECT ---");
+
   const retrievedBuffer = await getObject("voltair-results", metadata.objectId);
 
-  console.log("\n--- Object Retrieved ---");
-  console.log("Retrieved size:", retrievedBuffer.length);
-
-  // Decompress the retrieved data.
   const restoredText = decompress(retrievedBuffer);
 
-  console.log("\n--- Verification ---");
-  console.log("Restored text:", restoredText);
+  console.log("Restored:", restoredText);
   console.log("Matches original:", restoredText === originalText);
-  console.log(
-    "Binary data identical:",
-    compressedBuffer.equals(retrievedBuffer),
+  console.log("Binary identical:", compressedBuffer.equals(retrievedBuffer));
+
+  // 3. Retrieve metadata.
+  console.log("\n--- GET METADATA ---");
+
+  const storedMetadata = await getMetadata(
+    "voltair-results",
+    metadata.objectId,
   );
+
+  console.log(storedMetadata);
+
+  // 4. List bucket objects.
+  console.log("\n--- LIST OBJECTS ---");
+
+  const objects = await listObjects("voltair-results");
+
+  console.log("Object count:", objects.length);
+  console.log(objects);
+
+  // 5. Delete object.
+  console.log("\n--- DELETE OBJECT ---");
+
+  const deletion = await deleteObject("voltair-results", metadata.objectId);
+
+  console.log(deletion);
+
+  // 6. Verify deletion.
+  console.log("\n--- VERIFY DELETION ---");
+
+  const remainingObjects = await listObjects("voltair-results");
+
+  console.log("Remaining objects:", remainingObjects.length);
 }
 
 main().catch(console.error);
