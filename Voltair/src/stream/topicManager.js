@@ -2,6 +2,8 @@ const fs = require("fs/promises");
 const path = require("path");
 
 const TOPICS_DIRECTORY = path.join(__dirname, "../../data/topics");
+// Tracks pending writes for each topic.
+const writeQueues = new Map();
 
 // Ensure the topic storage directory exists.
 async function initialize() {
@@ -43,22 +45,32 @@ async function createTopic(topic) {
 async function appendEvent(topic, event) {
   await createTopic(topic);
 
-  const filePath = getTopicPath(topic);
+  const previousWrite = writeQueues.get(topic) || Promise.resolve();
 
-  const events = await readEvents(topic);
-  const offset = events.length;
+  const currentWrite = previousWrite.then(async () => {
+    const filePath = getTopicPath(topic);
 
-  const record = {
-    offset,
-    timestamp: new Date().toISOString(),
-    event,
-  };
+    const events = await readEvents(topic);
+    const offset = events.length;
 
-  await fs.appendFile(filePath, JSON.stringify(record) + "\n", "utf8");
+    const record = {
+      offset,
+      timestamp: new Date().toISOString(),
+      event,
+    };
 
-  return record;
+    await fs.appendFile(filePath, JSON.stringify(record) + "\n", "utf8");
+
+    return record;
+  });
+
+  writeQueues.set(
+    topic,
+    currentWrite.catch(() => {}),
+  );
+
+  return currentWrite;
 }
-
 // Read all events from a topic.
 async function readEvents(topic) {
   const filePath = getTopicPath(topic);
