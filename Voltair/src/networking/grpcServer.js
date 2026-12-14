@@ -27,6 +27,7 @@ function startGrpcServer(result, port = 50051) {
         compressed_size: result.compressedSize,
         ascii_sum: result.asciiSum,
         http_port: result.httpPort,
+        analytics_json: JSON.stringify(result.dataEngineering),
       });
     },
   });
