@@ -126,6 +126,7 @@ async function main() {
       compressedSize: compressedBuffer.length,
       asciiSum,
       httpPort: port,
+      dataEngineering: dataEngineeringResult,
     };
 
     // 8. Start HTTP server
