@@ -13,5 +13,9 @@
     "concurrency"
   ],
   "author": "Abir",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
+  }
 }
