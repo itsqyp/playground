@@ -19,4 +19,5 @@ message ResultResponse {
     int32 compressed_size = 5;
     int32 ascii_sum = 6;
     int32 http_port = 7;
+    string analytics_json = 8;
 }
