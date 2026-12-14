@@ -1,0 +1,22 @@
+
+syntax = "proto3";
+
+package voltair;
+
+service VoltairService {
+    rpc GetResult (ResultRequest) returns (ResultResponse);
+}
+
+message ResultRequest {
+    string request_id = 1;
+}
+
+message ResultResponse {
+    string combined_text = 1;
+    string restored_text = 2;
+    bytes compressed_data = 3;
+    int32 original_size = 4;
+    int32 compressed_size = 5;
+    int32 ascii_sum = 6;
+    int32 http_port = 7;
+}
