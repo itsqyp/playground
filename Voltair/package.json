@@ -4,13 +4,16 @@
   "description": "A compact systems engineering and data processing project",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "grpc-test": "node src/networking/grpcClient.js"
   },
   "keywords": [
     "compression",
     "trie",
     "systems-engineering",
-    "concurrency"
+    "concurrency",
+    "grpc",
+    "networking"
   ],
   "author": "Abir",
   "license": "MIT",
