@@ -10,6 +10,9 @@ const startHttpServer = require("./networking/server");
 const startGrpcServer = require("./networking/grpcServer");
 const hashJoin = require("./data/hashJoin");
 
+const crypto = require("crypto");
+const { publishEvent } = require("./stream/producer");
+
 const {
   validateRecords,
   validateAnalyticsResult,
@@ -128,6 +131,29 @@ async function main() {
       httpPort: port,
       dataEngineering: dataEngineeringResult,
     };
+
+    const runId = crypto.randomUUID();
+
+    if (process.env.ENABLE_STREAM === "true") {
+      try {
+        const record = await publishEvent("voltair-pipeline", {
+          type: "compression.completed",
+          runId,
+          filename: "combined-result.deflate",
+          contentType: "application/octet-stream",
+          compressedData: result.compressedData.toString("base64"),
+          originalSize: result.originalSize,
+          compressedSize: result.compressedSize,
+        });
+
+        console.log("\n--- Voltair Stream ---");
+        console.log("Published compression.completed");
+        console.log("Event offset:", record.offset);
+        console.log("Run ID:", runId);
+      } catch (error) {
+        console.error("Stream publishing failed:", error.message);
+      }
+    }
 
     // 8. Start HTTP server
     const httpServer = await startHttpServer(
