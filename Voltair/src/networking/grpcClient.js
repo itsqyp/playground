@@ -40,6 +40,15 @@ client.getResult({ request_id: "voltair-test-001" }, (error, response) => {
   console.log("ASCII sum:", response.ascii_sum);
   console.log("HTTP port:", response.http_port);
 
+  const analytics = JSON.parse(response.analytics_json);
+
+  console.log("\n--- Data Engineering ---");
+
+  console.log("Hash join matches:", analytics.matchCount);
+  console.log("Partitions:", analytics.partitionCount);
+
+  console.log("Matches:", analytics.matches);
+
   console.log("\n========== GRPC TEST PASSED ==========\n");
 
   client.close();
