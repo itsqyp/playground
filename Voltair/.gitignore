@@ -4,3 +4,8 @@ weapons.txt
 node_modules
 data/topics
 data
+
+# Voltair runtime data
+data/topics/*
+data/consumer-offsets/*
+data/objects/*
