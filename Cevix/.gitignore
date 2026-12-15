@@ -1,2 +1,18 @@
 arch.txt
 weapons.txt
+
+# Bazel build outputs
+/bazel-*
+/bazel-bin
+/bazel-out
+/bazel-testlogs
+
+# Compiled binaries
+*.exe
+*.o
+*.obj
+*.pdb
+
+# IDE
+.vscode/
+.idea/

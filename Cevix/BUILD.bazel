@@ -1,0 +1,26 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+
+cc_library(
+    name = "clock_engine",
+    srcs = [
+        "src/clock/clock_engine.cpp",
+    ],
+    hdrs = [
+        "include/clock/clock_engine.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
+cc_binary(
+    name = "cevix",
+    srcs = [
+        "src/main.cpp",
+    ],
+    deps = [
+        ":clock_engine",
+    ],
+    copts = ["/std:c++17"],
+)
