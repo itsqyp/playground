@@ -1,3 +1,4 @@
+
 #ifndef CEVIX_CLOCK_SERVER_HPP
 #define CEVIX_CLOCK_SERVER_HPP
 
@@ -9,8 +10,10 @@ namespace cevix {
 
 class ClockServer {
 public:
-    explicit ClockServer(ClockEngine& clock);
-    
+    explicit ClockServer(
+        ClockEngine& clock,
+        unsigned short port = 8080
+    );
 
     void start();
     void stop();
@@ -19,6 +22,7 @@ private:
     void acceptNext();
 
     ClockEngine& clock_;
+    unsigned short port_;
 
     boost::asio::io_context ioContext_;
     boost::asio::ip::tcp::acceptor acceptor_;
