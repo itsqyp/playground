@@ -1,7 +1,6 @@
 
 #include "clock/clock_engine.hpp"
 
-#include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
@@ -9,14 +8,18 @@
 namespace cevix {
 
 ClockSnapshot ClockEngine::read() const {
+    // Get the current system time.
     const auto now = std::chrono::system_clock::now();
 
+    // Convert system time to Unix milliseconds.
     const auto milliseconds =
         std::chrono::duration_cast<std::chrono::milliseconds>(
             now.time_since_epoch()
         ).count();
 
-    const std::time_t time = std::chrono::system_clock::to_time_t(now);
+    // Convert system time to UTC.
+    const std::time_t time =
+        std::chrono::system_clock::to_time_t(now);
 
     std::tm utcTime{};
 
@@ -26,6 +29,7 @@ ClockSnapshot ClockEngine::read() const {
     gmtime_r(&time, &utcTime);
 #endif
 
+    // Format UTC timestamp as ISO 8601.
     std::ostringstream formattedTime;
 
     formattedTime << std::put_time(
@@ -38,8 +42,6 @@ ClockSnapshot ClockEngine::read() const {
         milliseconds
     };
 }
-
-
 
 void ClockEngine::start() {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -82,6 +84,5 @@ std::int64_t ClockEngine::elapsed() const {
         total
     ).count();
 }
-
 
 } // namespace cevix

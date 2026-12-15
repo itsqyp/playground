@@ -1,19 +1,178 @@
+
 #include "network/clock_server.hpp"
+
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <utility>
 
 namespace cevix {
 
-ClockServer::ClockServer(ClockEngine& clock)
+namespace {
+
+using boost::asio::ip::tcp;
+
+class ClientSession
+    : public std::enable_shared_from_this<ClientSession> {
+
+public:
+    ClientSession(
+        tcp::socket socket,
+        ClockEngine& clock
+    )
+        : socket_(std::move(socket)),
+          clock_(clock) {
+    }
+
+    void start() {
+        readRequest();
+    }
+
+private:
+    void readRequest() {
+        auto self = shared_from_this();
+
+        boost::asio::async_read_until(
+            socket_,
+            buffer_,
+            '\n',
+            [self](const boost::system::error_code& error,
+                   std::size_t /* bytesTransferred */) {
+
+                if (error) {
+                    return;
+                }
+
+                std::istream input(&self->buffer_);
+
+                std::string request;
+                std::getline(input, request);
+
+                if (request != "GET_TIME") {
+                    self->writeResponse(
+                        "ERROR: Expected GET_TIME\n"
+                    );
+                    return;
+                }
+
+                const auto snapshot = self->clock_.read();
+
+                std::ostringstream response;
+
+                response << "UTC="
+                         << snapshot.utcTime
+                         << ";ELAPSED_MS="
+                         << self->clock_.elapsed()
+                         << '\n';
+
+                self->writeResponse(response.str());
+            }
+        );
+    }
+
+    void writeResponse(const std::string& message) {
+        auto self = shared_from_this();
+
+        response_ = std::make_shared<std::string>(message);
+
+        boost::asio::async_write(
+            socket_,
+            boost::asio::buffer(*response_),
+            [self](const boost::system::error_code& error,
+                   std::size_t /* bytesTransferred */) {
+
+                if (error) {
+                    return;
+                }
+
+                boost::system::error_code ignored;
+
+                self->socket_.shutdown(
+                    tcp::socket::shutdown_both,
+                    ignored
+                );
+
+                self->socket_.close(ignored);
+            }
+        );
+    }
+
+    tcp::socket socket_;
+    ClockEngine& clock_;
+
+    boost::asio::streambuf buffer_;
+    std::shared_ptr<std::string> response_;
+};
+
+} // anonymous namespace
+
+ClockServer::ClockServer(
+    ClockEngine& clock,
+    unsigned short port
+)
     : clock_(clock),
+      port_(port),
       acceptor_(ioContext_) {
 }
 
 void ClockServer::start() {
+    const tcp::endpoint endpoint(
+        tcp::v4(),
+        port_
+    );
+
+    acceptor_.open(endpoint.protocol());
+
+    acceptor_.set_option(
+        tcp::acceptor::reuse_address(true)
+    );
+
+    acceptor_.bind(endpoint);
+    acceptor_.listen();
+
+    std::cout << "Cevix TCP server listening on port "
+              << port_ << '\n';
+
+    acceptNext();
+
+    ioContext_.run();
 }
 
 void ClockServer::stop() {
+    boost::asio::post(
+        ioContext_,
+        [this]() {
+            boost::system::error_code ignored;
+            acceptor_.close(ignored);
+        }
+    );
 }
 
 void ClockServer::acceptNext() {
+    auto socket = std::make_shared<tcp::socket>(ioContext_);
+
+    acceptor_.async_accept(
+        *socket,
+        [this, socket](
+            const boost::system::error_code& error
+        ) {
+            if (!error) {
+                std::cout << "Client connected: "
+                          << socket->remote_endpoint()
+                          << '\n';
+
+                std::make_shared<ClientSession>(
+                    std::move(*socket),
+                    clock_
+                )->start();
+            }
+
+            if (acceptor_.is_open()) {
+                acceptNext();
+            }
+        }
+    );
 }
 
 } // namespace cevix
