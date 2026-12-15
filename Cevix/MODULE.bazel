@@ -25,3 +25,7 @@ use_repo(
 )
 
 
+bazel_dep(
+    name = "boost.asio",
+    version = "1.92.0",
+)
