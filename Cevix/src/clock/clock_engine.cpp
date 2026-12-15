@@ -39,4 +39,49 @@ ClockSnapshot ClockEngine::read() const {
     };
 }
 
+
+
+void ClockEngine::start() {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (running_) {
+        return;
+    }
+
+    startTime_ = SteadyClock::now();
+    running_ = true;
+}
+
+void ClockEngine::stop() {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (!running_) {
+        return;
+    }
+
+    accumulatedTime_ += SteadyClock::now() - startTime_;
+    running_ = false;
+}
+
+bool ClockEngine::isRunning() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return running_;
+}
+
+std::int64_t ClockEngine::elapsed() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    auto total = accumulatedTime_;
+
+    if (running_) {
+        total += SteadyClock::now() - startTime_;
+    }
+
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        total
+    ).count();
+}
+
+
 } // namespace cevix
