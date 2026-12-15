@@ -16,7 +16,7 @@ cc_library(
 )
 
 cc_library(
-    name = "clock_server",
+    name = "clock_server_lib",
     srcs = [
         "src/network/clock_server.cpp",
     ],
@@ -38,6 +38,17 @@ cc_binary(
     ],
     deps = [
         ":clock_engine",
+    ],
+    copts = ["/std:c++17"],
+)
+
+cc_binary(
+    name = "clock_server",
+    srcs = [
+        "src/network/clock_server_main.cpp",
+    ],
+    deps = [
+        ":clock_server_lib",
     ],
     copts = ["/std:c++17"],
 )
