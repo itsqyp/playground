@@ -1,61 +1,53 @@
 
 #include "clock/clock_engine.hpp"
 
-#include <iostream>
-#include <thread>
+#include <atomic>
 #include <chrono>
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <thread>
 
 int main() {
     cevix::ClockEngine clock;
 
-    std::cout << "Starting Cevix clock...\n";
+    std::atomic<bool> stopRequested{false};
 
     clock.start();
 
-    std::this_thread::sleep_for(
-        std::chrono::seconds(2)
-    );
+    std::cout << "CEVIX CLOCK\n";
+    std::cout << "Press ENTER to stop the clock.\n\n";
 
-    std::cout << "Running: "
-              << clock.isRunning() << '\n';
+    std::thread inputThread([&stopRequested]() {
+        std::string input;
+        std::getline(std::cin, input);
+        stopRequested.store(true);
+    });
 
-    std::cout << "Elapsed: "
-              << clock.elapsed()
-              << " ms\n";
+    while (!stopRequested.load()) {
+        const auto snapshot = clock.read();
 
-    std::cout << "\nStopping clock...\n";
+        std::cout << "\rUTC: "
+                  << snapshot.utcTime
+                  << " | Elapsed: "
+                  << clock.elapsed()
+                  << " ms       "
+                  << std::flush;
 
-    clock.stop();
-
-    const auto stoppedElapsed = clock.elapsed();
-
-    std::this_thread::sleep_for(
-        std::chrono::seconds(2)
-    );
-
-    std::cout << "Running: "
-              << clock.isRunning() << '\n';
-
-    std::cout << "Elapsed after stopping: "
-              << clock.elapsed()
-              << " ms\n";
-
-    std::cout << "\nRestarting clock...\n";
-
-    clock.start();
-
-    std::this_thread::sleep_for(
-        std::chrono::seconds(1)
-    );
+        std::this_thread::sleep_for(
+            std::chrono::seconds(1)
+        );
+    }
 
     clock.stop();
 
-    std::cout << "Final elapsed: "
-              << clock.elapsed()
-              << " ms\n";
+    if (inputThread.joinable()) {
+        inputThread.join();
+    }
 
-    std::cout << "Elapsed before restart: "
-              << stoppedElapsed
+    std::cout << "\n\nClock stopped.\n";
+    std::cout << "Final elapsed time: "
+              << clock.elapsed()
               << " ms\n";
 
     return 0;
