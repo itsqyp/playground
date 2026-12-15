@@ -53,6 +53,19 @@ cc_binary(
     copts = ["/std:c++17"],
 )
 
+
+cc_binary(
+    name = "clock_client",
+    srcs = [
+        "src/network/clock_client.cpp",
+    ],
+    deps = [
+        "@boost.asio",
+    ],
+    copts = ["/std:c++17"],
+)
+
+
 cc_test(
     name = "clock_engine_test",
     srcs = [
