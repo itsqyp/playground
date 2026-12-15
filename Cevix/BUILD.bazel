@@ -24,3 +24,14 @@ cc_binary(
     ],
     copts = ["/std:c++17"],
 )
+
+cc_test(
+    name = "clock_engine_test",
+    srcs = [
+        "tests/clock_engine_test.cpp",
+    ],
+    deps = [
+        ":clock_engine",
+    ],
+    copts = ["/std:c++17"],
+)
