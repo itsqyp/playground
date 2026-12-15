@@ -34,4 +34,5 @@ cc_test(
         ":clock_engine",
     ],
     copts = ["/std:c++17"],
+    size = "small",
 )
