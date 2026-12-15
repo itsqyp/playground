@@ -1,3 +1,4 @@
+
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
@@ -11,6 +12,22 @@ cc_library(
         "include/clock/clock_engine.hpp",
     ],
     includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
+cc_library(
+    name = "clock_server",
+    srcs = [
+        "src/network/clock_server.cpp",
+    ],
+    hdrs = [
+        "include/network/clock_server.hpp",
+    ],
+    includes = ["include"],
+    deps = [
+        ":clock_engine",
+        "@boost.asio",
+    ],
     copts = ["/std:c++17"],
 )
 
