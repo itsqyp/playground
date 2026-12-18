@@ -174,11 +174,32 @@ void ClockServer::start() {
     std::cout << "Cevix TCP server listening on port "
               << port_ << '\n';
 
+    // Listen for shutdown signals.
+    signals_.add(SIGINT);
+    signals_.add(SIGTERM);
+
+    signals_.async_wait(
+        [this](
+            const boost::system::error_code& error,
+            int signal
+        ) {
+            if (error) {
+                return;
+            }
+
+            std::cout << "\nReceived shutdown signal "
+                      << signal << ".\n";
+
+            stop();
+        }
+    );
+
     acceptNext();
 
     ioContext_.run();
-}
 
+    std::cout << "Cevix server has shut down gracefully.\n";
+}
 void ClockServer::stop() {
     boost::asio::post(
         ioContext_,
