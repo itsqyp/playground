@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 #include <chrono>
+#include <csignal>
 
 namespace cevix {
 
@@ -151,7 +152,8 @@ ClockServer::ClockServer(
     : clock_(clock),
       port_(port),
       acceptor_(ioContext_),
-      retryTimer_(ioContext_) {
+      retryTimer_(ioContext_),
+      signals_(ioContext_) {
 }
 
 void ClockServer::start() {
