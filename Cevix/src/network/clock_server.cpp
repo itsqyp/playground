@@ -200,14 +200,23 @@ void ClockServer::start() {
 
     std::cout << "Cevix server has shut down gracefully.\n";
 }
+
 void ClockServer::stop() {
     boost::asio::post(
         ioContext_,
         [this]() {
+            std::cout << "Stopping server...\n";
+
             boost::system::error_code ignored;
 
+            // Stop accepting new connections.
             acceptor_.close(ignored);
+
+            // Cancel any scheduled accept retry.
             retryTimer_.cancel();
+
+            // Remove the outstanding signal wait.
+            signals_.cancel();
         }
     );
 }
