@@ -26,6 +26,7 @@ private:
 
     boost::asio::io_context ioContext_;
     boost::asio::ip::tcp::acceptor acceptor_;
+    boost::asio::steady_timer retryTimer_;
 };
 
 } // namespace cevix
