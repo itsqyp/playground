@@ -14,6 +14,7 @@ namespace {
 
 using boost::asio::ip::tcp;
 
+
 class ClientSession
     : public std::enable_shared_from_this<ClientSession> {
 
@@ -42,6 +43,8 @@ private:
                    std::size_t /* bytesTransferred */) {
 
                 if (error) {
+                    self->handleError("reading request", error);
+                    self->closeSocket();
                     return;
                 }
 
@@ -84,19 +87,51 @@ private:
                    std::size_t /* bytesTransferred */) {
 
                 if (error) {
+                    self->handleError("writing response", error);
+                    self->closeSocket();
                     return;
                 }
 
-                boost::system::error_code ignored;
-
-                self->socket_.shutdown(
-                    tcp::socket::shutdown_both,
-                    ignored
-                );
-
-                self->socket_.close(ignored);
+                self->closeSocket();
             }
         );
+    }
+
+    void handleError(
+        const char* operation,
+        const boost::system::error_code& error
+    ) {
+        if (error == boost::asio::error::eof) {
+            std::cout << "Client disconnected during "
+                      << operation << ".\n";
+        }
+        else if (error == boost::asio::error::connection_reset) {
+            std::cout << "Client connection was reset during "
+                      << operation << ".\n";
+        }
+        else if (error == boost::asio::error::broken_pipe) {
+            std::cout << "Client closed the connection during "
+                      << operation << ".\n";
+        }
+        else if (error == boost::asio::error::operation_aborted) {
+            // Expected when an asynchronous operation is cancelled.
+        }
+        else {
+            std::cerr << "Client error during "
+                      << operation << ": "
+                      << error.message() << '\n';
+        }
+    }
+
+    void closeSocket() {
+        boost::system::error_code ignored;
+
+        socket_.shutdown(
+            tcp::socket::shutdown_both,
+            ignored
+        );
+
+        socket_.close(ignored);
     }
 
     tcp::socket socket_;
@@ -105,6 +140,7 @@ private:
     boost::asio::streambuf buffer_;
     std::shared_ptr<std::string> response_;
 };
+
 
 } // anonymous namespace
 
