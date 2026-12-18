@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <chrono>
 
 namespace cevix {
 
@@ -113,7 +114,8 @@ ClockServer::ClockServer(
 )
     : clock_(clock),
       port_(port),
-      acceptor_(ioContext_) {
+      acceptor_(ioContext_),
+      retryTimer_(ioContext_) {
 }
 
 void ClockServer::start() {
@@ -157,17 +159,52 @@ void ClockServer::acceptNext() {
         [this, socket](
             const boost::system::error_code& error
         ) {
-            if (!error) {
-                std::cout << "Client connected: "
-                          << socket->remote_endpoint()
-                          << '\n';
+            if (error) {
+                // The accept operation was cancelled.
+                if (error == boost::asio::error::operation_aborted) {
+                    return;
+                }
 
-                std::make_shared<ClientSession>(
-                    std::move(*socket),
-                    clock_
-                )->start();
+                // The server is already shutting down.
+                if (!acceptor_.is_open()) {
+                    return;
+                }
+
+                std::cerr << "Accept error: "
+                          << error.message() << '\n';
+
+                // Wait before retrying.
+                retryTimer_.expires_after(
+                    std::chrono::seconds(1)
+                );
+
+                retryTimer_.async_wait(
+                    [this](const boost::system::error_code& timerError) {
+                        if (!timerError && acceptor_.is_open()) {
+                            acceptNext();
+                        }
+                    }
+                );
+
+                return;
             }
 
+            boost::system::error_code endpointError;
+
+            const auto endpoint =
+                socket->remote_endpoint(endpointError);
+
+            if (!endpointError) {
+                std::cout << "Client connected: "
+                          << endpoint << '\n';
+            }
+
+            std::make_shared<ClientSession>(
+                std::move(*socket),
+                clock_
+            )->start();
+
+            // Continue accepting other clients.
             if (acceptor_.is_open()) {
                 acceptNext();
             }
