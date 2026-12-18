@@ -31,6 +31,19 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+cc_library(
+    name = "clock_node",
+    srcs = [
+        "src/replication/clock_node.cpp",
+    ],
+    hdrs = [
+        "include/replication/clock_node.hpp",
+        "include/replication/clock_record.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
