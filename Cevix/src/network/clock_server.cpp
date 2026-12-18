@@ -182,7 +182,9 @@ void ClockServer::stop() {
         ioContext_,
         [this]() {
             boost::system::error_code ignored;
+
             acceptor_.close(ignored);
+            retryTimer_.cancel();
         }
     );
 }
