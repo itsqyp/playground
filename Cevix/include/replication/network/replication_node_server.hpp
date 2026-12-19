@@ -36,6 +36,7 @@ namespace cevix
         boost::asio::io_context ioContext_;
 
         Tcp::acceptor acceptor_;
+        bool started_ = false;
     };
 
 } // namespace cevix
