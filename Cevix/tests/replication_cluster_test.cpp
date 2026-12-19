@@ -47,6 +47,9 @@ int main()
     assert(node1->isAvailable());
     assert(node2->isAvailable());
 
+    // Restore all nodes before testing quorum writes.
+    node3->setAvailable(true);
+
     // Configure quorum.
     const cevix::QuorumConfig config{
         3, // N
