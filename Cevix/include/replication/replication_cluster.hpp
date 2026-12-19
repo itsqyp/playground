@@ -9,9 +9,20 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <cstddef>
+#include <optional>
 
 namespace cevix
 {
+
+    struct QuorumReadResult
+    {
+        bool quorumReached;
+
+        std::optional<ClockRecord> record;
+
+        std::size_t responses;
+    };
 
     class ReplicationCluster
     {
@@ -28,6 +39,7 @@ namespace cevix
 
         QuorumConfig quorumConfig() const;
         std::size_t quorumWrite(const ClockRecord &record);
+        QuorumReadResult quorumRead() const;
 
     private:
         mutable std::mutex mutex_;
