@@ -66,4 +66,29 @@ std::size_t ReplicationCluster::size() const {
     return nodes_.size();
 }
 
+
+bool ReplicationCluster::configureQuorum(
+    const QuorumConfig& config
+) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (!config.isValid()) {
+        return false;
+    }
+
+    if (config.totalNodes != nodes_.size()) {
+        return false;
+    }
+
+    quorumConfig_ = config;
+
+    return true;
+}
+
+QuorumConfig ReplicationCluster::quorumConfig() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return quorumConfig_;
+}
+
 } // namespace cevix
