@@ -31,6 +31,7 @@ namespace cevix
         void setAvailable(bool available);
 
         bool isAvailable() const;
+        NodeReadResult readWithStatus() const;
 
     private:
         std::string id_;
