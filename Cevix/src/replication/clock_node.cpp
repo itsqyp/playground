@@ -2,53 +2,75 @@
 
 #include <utility>
 
-namespace cevix {
+namespace cevix
+{
 
-ClockNode::ClockNode(std::string id)
-    : id_(std::move(id)) {
-}
-
-const std::string& ClockNode::id() const {
-    return id_;
-}
-
-bool ClockNode::write(const ClockRecord& record) {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    if (!available_) {
-        return false;
+    ClockNode::ClockNode(std::string id)
+        : id_(std::move(id))
+    {
     }
 
-    // Reject records older than the current record.
-    if (record_ && record.version <= record_->version) {
-        return false;
+    const std::string &ClockNode::id() const
+    {
+        return id_;
     }
 
-    record_ = record;
+    bool ClockNode::write(const ClockRecord &record)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
 
-    return true;
-}
+        if (!available_)
+        {
+            return false;
+        }
 
-std::optional<ClockRecord> ClockNode::read() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+        // Reject records older than the current record.
+        if (record_ && record.version <= record_->version)
+        {
+            return false;
+        }
 
-    if (!available_) {
-        return std::nullopt;
+        record_ = record;
+
+        return true;
     }
 
-    return record_;
-}
+    std::optional<ClockRecord> ClockNode::read() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
 
-void ClockNode::setAvailable(bool available) {
-    std::lock_guard<std::mutex> lock(mutex_);
+        if (!available_)
+        {
+            return std::nullopt;
+        }
 
-    available_ = available;
-}
+        return record_;
+    }
 
-bool ClockNode::isAvailable() const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    void ClockNode::setAvailable(bool available)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
 
-    return available_;
-}
+        available_ = available;
+    }
+
+    bool ClockNode::isAvailable() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        return available_;
+    }
+
+    NodeReadResult ClockNode::readWithStatus() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        if (!available_)
+        {
+            return {false, std::nullopt};
+        }
+
+        return {true, record_};
+    }
 
 } // namespace cevix
