@@ -1,0 +1,69 @@
+
+#include "replication/replication_cluster.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+namespace cevix {
+
+bool ReplicationCluster::addNode(
+    std::shared_ptr<ClockNode> node
+) {
+    if (!node) {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const auto existing = std::find_if(
+        nodes_.begin(),
+        nodes_.end(),
+        [&node](const std::shared_ptr<ClockNode>& current) {
+            return current->id() == node->id();
+        }
+    );
+
+    if (existing != nodes_.end()) {
+        return false;
+    }
+
+    nodes_.push_back(std::move(node));
+
+    return true;
+}
+
+std::shared_ptr<ClockNode> ReplicationCluster::getNode(
+    const std::string& id
+) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const auto it = std::find_if(
+        nodes_.begin(),
+        nodes_.end(),
+        [&id](const std::shared_ptr<ClockNode>& node) {
+            return node->id() == id;
+        }
+    );
+
+    if (it == nodes_.end()) {
+        return nullptr;
+    }
+
+    return *it;
+}
+
+std::vector<std::shared_ptr<ClockNode>>
+ReplicationCluster::getNodes() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return nodes_;
+}
+
+std::size_t ReplicationCluster::size() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return nodes_.size();
+}
+
+} // namespace cevix
