@@ -3,6 +3,7 @@
 #define CEVIX_REPLICATION_CLUSTER_HPP
 
 #include "replication/clock_node.hpp"
+#include "replication/quorum_config.hpp"
 
 #include <memory>
 #include <mutex>
@@ -22,11 +23,15 @@ public:
     std::vector<std::shared_ptr<ClockNode>> getNodes() const;
 
     std::size_t size() const;
+    bool configureQuorum(const QuorumConfig& config);
+
+    QuorumConfig quorumConfig() const;
 
 private:
     mutable std::mutex mutex_;
 
     std::vector<std::shared_ptr<ClockNode>> nodes_;
+    QuorumConfig quorumConfig_{0, 0, 0};
 };
 
 } // namespace cevix
