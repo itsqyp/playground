@@ -44,6 +44,21 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+cc_library(
+    name = "replication_cluster",
+    srcs = [
+        "src/replication/replication_cluster.cpp",
+    ],
+    hdrs = [
+        "include/replication/replication_cluster.hpp",
+    ],
+    includes = ["include"],
+    deps = [
+        ":clock_node",
+    ],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
