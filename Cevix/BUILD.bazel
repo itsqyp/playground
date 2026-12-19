@@ -67,6 +67,7 @@ cc_library(
     ],
     hdrs = [
         "include/replication/network/replication_protocol.hpp",
+        "include/replication/clock_record.hpp",
     ],
     includes = ["include"],
     copts = ["/std:c++17"],
