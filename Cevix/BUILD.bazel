@@ -105,3 +105,16 @@ cc_test(
     copts = ["/std:c++17"],
     size = "small",
 )
+
+
+cc_test(
+    name = "replication_cluster_test",
+    srcs = [
+        "tests/replication_cluster_test.cpp",
+    ],
+    deps = [
+        ":replication_cluster",
+    ],
+    copts = ["/std:c++17"],
+    size = "small",
+)
