@@ -10,30 +10,31 @@
 #include <string>
 #include <vector>
 
-namespace cevix {
+namespace cevix
+{
 
-class ReplicationCluster {
-public:
-    bool addNode(std::shared_ptr<ClockNode> node);
+    class ReplicationCluster
+    {
+    public:
+        bool addNode(std::shared_ptr<ClockNode> node);
 
-    std::shared_ptr<ClockNode> getNode(
-        const std::string& id
-    ) const;
+        std::shared_ptr<ClockNode> getNode(
+            const std::string &id) const;
 
-    std::vector<std::shared_ptr<ClockNode>> getNodes() const;
+        std::vector<std::shared_ptr<ClockNode>> getNodes() const;
 
-    std::size_t size() const;
-    bool configureQuorum(const QuorumConfig& config);
+        std::size_t size() const;
+        bool configureQuorum(const QuorumConfig &config);
 
-    QuorumConfig quorumConfig() const;
-    std::size_t quorumWrite(const ClockRecord& record);
+        QuorumConfig quorumConfig() const;
+        std::size_t quorumWrite(const ClockRecord &record);
 
-private:
-    mutable std::mutex mutex_;
+    private:
+        mutable std::mutex mutex_;
 
-    std::vector<std::shared_ptr<ClockNode>> nodes_;
-    QuorumConfig quorumConfig_{0, 0, 0};
-};
+        std::vector<std::shared_ptr<ClockNode>> nodes_;
+        QuorumConfig quorumConfig_{0, 0, 0};
+    };
 
 } // namespace cevix
 
