@@ -26,6 +26,7 @@ public:
     bool configureQuorum(const QuorumConfig& config);
 
     QuorumConfig quorumConfig() const;
+    std::size_t quorumWrite(const ClockRecord& record);
 
 private:
     mutable std::mutex mutex_;
