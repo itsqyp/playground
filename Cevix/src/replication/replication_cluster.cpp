@@ -5,119 +5,181 @@
 #include <stdexcept>
 #include <utility>
 
-namespace cevix {
+namespace cevix
+{
 
-bool ReplicationCluster::addNode(
-    std::shared_ptr<ClockNode> node
-) {
-    if (!node) {
-        return false;
-    }
-
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    const auto existing = std::find_if(
-        nodes_.begin(),
-        nodes_.end(),
-        [&node](const std::shared_ptr<ClockNode>& current) {
-            return current->id() == node->id();
+    bool ReplicationCluster::addNode(
+        std::shared_ptr<ClockNode> node)
+    {
+        if (!node)
+        {
+            return false;
         }
-    );
 
-    if (existing != nodes_.end()) {
-        return false;
-    }
+        std::lock_guard<std::mutex> lock(mutex_);
 
-    nodes_.push_back(std::move(node));
+        const auto existing = std::find_if(
+            nodes_.begin(),
+            nodes_.end(),
+            [&node](const std::shared_ptr<ClockNode> &current)
+            {
+                return current->id() == node->id();
+            });
 
-    return true;
-}
-
-std::shared_ptr<ClockNode> ReplicationCluster::getNode(
-    const std::string& id
-) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    const auto it = std::find_if(
-        nodes_.begin(),
-        nodes_.end(),
-        [&id](const std::shared_ptr<ClockNode>& node) {
-            return node->id() == id;
+        if (existing != nodes_.end())
+        {
+            return false;
         }
-    );
 
-    if (it == nodes_.end()) {
-        return nullptr;
+        nodes_.push_back(std::move(node));
+
+        return true;
     }
 
-    return *it;
-}
-
-std::vector<std::shared_ptr<ClockNode>>
-ReplicationCluster::getNodes() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    return nodes_;
-}
-
-std::size_t ReplicationCluster::size() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    return nodes_.size();
-}
-
-
-bool ReplicationCluster::configureQuorum(
-    const QuorumConfig& config
-) {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    if (!config.isValid()) {
-        return false;
-    }
-
-    if (config.totalNodes != nodes_.size()) {
-        return false;
-    }
-
-    quorumConfig_ = config;
-
-    return true;
-}
-
-QuorumConfig ReplicationCluster::quorumConfig() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    return quorumConfig_;
-}
-
-
-std::size_t ReplicationCluster::quorumWrite(
-    const ClockRecord& record
-) {
-    std::vector<std::shared_ptr<ClockNode>> nodes;
-    QuorumConfig config;
-
+    std::shared_ptr<ClockNode> ReplicationCluster::getNode(
+        const std::string &id) const
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        nodes = nodes_;
-        config = quorumConfig_;
-    }
+        const auto it = std::find_if(
+            nodes_.begin(),
+            nodes_.end(),
+            [&id](const std::shared_ptr<ClockNode> &node)
+            {
+                return node->id() == id;
+            });
 
-    if (!config.isValid() || config.totalNodes != nodes.size()) {
-        return 0;
-    }
-
-    std::size_t successfulWrites = 0;
-
-    for (const auto& node : nodes) {
-        if (node->write(record)) {
-            ++successfulWrites;
+        if (it == nodes_.end())
+        {
+            return nullptr;
         }
+
+        return *it;
     }
 
-    return successfulWrites;
-}
+    std::vector<std::shared_ptr<ClockNode>>
+    ReplicationCluster::getNodes() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        return nodes_;
+    }
+
+    std::size_t ReplicationCluster::size() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        return nodes_.size();
+    }
+
+    bool ReplicationCluster::configureQuorum(
+        const QuorumConfig &config)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        if (!config.isValid())
+        {
+            return false;
+        }
+
+        if (config.totalNodes != nodes_.size())
+        {
+            return false;
+        }
+
+        quorumConfig_ = config;
+
+        return true;
+    }
+
+    QuorumConfig ReplicationCluster::quorumConfig() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        return quorumConfig_;
+    }
+
+    std::size_t ReplicationCluster::quorumWrite(
+        const ClockRecord &record)
+    {
+        std::vector<std::shared_ptr<ClockNode>> nodes;
+        QuorumConfig config;
+
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+
+            nodes = nodes_;
+            config = quorumConfig_;
+        }
+
+        if (!config.isValid() || config.totalNodes != nodes.size())
+        {
+            return 0;
+        }
+
+        std::size_t successfulWrites = 0;
+
+        for (const auto &node : nodes)
+        {
+            if (node->write(record))
+            {
+                ++successfulWrites;
+            }
+        }
+
+        return successfulWrites;
+    }
+
+    QuorumReadResult ReplicationCluster::quorumRead() const
+    {
+        std::vector<std::shared_ptr<ClockNode>> nodes;
+        QuorumConfig config;
+
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+
+            nodes = nodes_;
+            config = quorumConfig_;
+        }
+
+        if (!config.isValid() || config.totalNodes != nodes.size())
+        {
+            return {false, std::nullopt, 0};
+        }
+
+        std::size_t successfulResponses = 0;
+
+        std::optional<ClockRecord> latestRecord;
+
+        for (const auto &node : nodes)
+        {
+            const NodeReadResult result = node->readWithStatus();
+
+            if (!result.responded)
+            {
+                continue;
+            }
+
+            ++successfulResponses;
+
+            if (!result.record)
+            {
+                continue;
+            }
+
+            if (!latestRecord ||
+                result.record->version > latestRecord->version)
+            {
+                latestRecord = result.record;
+            }
+        }
+
+        if (successfulResponses < config.readQuorum)
+        {
+            return {false, std::nullopt, successfulResponses};
+        }
+
+        return {true, latestRecord, successfulResponses};
+    }
 
 } // namespace cevix
