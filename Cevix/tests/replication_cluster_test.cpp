@@ -110,6 +110,10 @@ int main()
     // The newest record should be version 2.
     assert(readResult.record->version == 2);
 
+    // Read repair should update node 3 from version 1 to version 2.
+    assert(node3->read().has_value());
+    assert(node3->read()->version == 2);
+
     // Test 2: Read with one unavailable node.
     node3->setAvailable(false);
 
