@@ -151,6 +151,7 @@ namespace cevix
 
         std::optional<ClockRecord> latestRecord;
 
+        // Phase 1: Collect responses and find the newest record.
         for (const auto &node : nodes)
         {
             const NodeReadResult result = node->readWithStatus();
@@ -174,9 +175,35 @@ namespace cevix
             }
         }
 
+        // Phase 2: Check whether the read quorum was reached.
         if (successfulResponses < config.readQuorum)
         {
             return {false, std::nullopt, successfulResponses};
+        }
+
+        // Phase 3: Repair stale replicas.
+        if (latestRecord)
+        {
+            for (const auto &node : nodes)
+            {
+                const NodeReadResult result = node->readWithStatus();
+
+                // Skip unavailable nodes.
+                if (!result.responded)
+                {
+                    continue;
+                }
+
+                // Skip nodes that already have the latest version.
+                if (result.record &&
+                    result.record->version >= latestRecord->version)
+                {
+                    continue;
+                }
+
+                // Update empty or stale replicas.
+                node->write(*latestRecord);
+            }
         }
 
         return {true, latestRecord, successfulResponses};
