@@ -73,6 +73,23 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+cc_library(
+    name = "replication_node_server",
+    srcs = [
+        "src/replication/network/replication_node_server.cpp",
+    ],
+    hdrs = [
+        "include/replication/network/replication_node_server.hpp",
+    ],
+    includes = ["include"],
+    deps = [
+        ":clock_node",
+        ":replication_protocol",
+        "@boost.asio",
+    ],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
