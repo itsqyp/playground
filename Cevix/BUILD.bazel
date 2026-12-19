@@ -60,6 +60,18 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+cc_library(
+    name = "replication_protocol",
+    srcs = [
+        "src/replication/network/replication_protocol.cpp",
+    ],
+    hdrs = [
+        "include/replication/network/replication_protocol.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
