@@ -125,6 +125,31 @@ cc_binary(
 )
 
 
+cc_binary(
+    name = "replication_node",
+    srcs = [
+        "src/replication/network/replication_node_main.cpp",
+    ],
+    deps = [
+        ":replication_node_server",
+        "@boost.asio",
+    ],
+    copts = ["/std:c++17"],
+)
+
+cc_binary(
+    name = "replication_client",
+    srcs = [
+        "src/replication/network/replication_client.cpp",
+    ],
+    deps = [
+        ":replication_protocol",
+        "@boost.asio",
+    ],
+    copts = ["/std:c++17"],
+)
+
+
 cc_test(
     name = "clock_engine_test",
     srcs = [
