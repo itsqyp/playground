@@ -5,7 +5,8 @@
 #include <iostream>
 #include <memory>
 
-int main() {
+int main()
+{
     cevix::ReplicationCluster cluster;
 
     // Create three independent nodes.
@@ -45,6 +46,50 @@ int main() {
     assert(!node3->isAvailable());
     assert(node1->isAvailable());
     assert(node2->isAvailable());
+
+    // Configure quorum.
+    const cevix::QuorumConfig config{
+        3, // N
+        2, // R
+        2  // W
+    };
+
+    assert(cluster.configureQuorum(config));
+
+    // Create a clock record.
+    const cevix::ClockRecord record{
+        1,
+        "2026-12-19T10:00:00Z",
+        1797674400000,
+        1000};
+
+    // All three nodes are initially available.
+    assert(cluster.quorumWrite(record) == 3);
+
+    // Verify that all nodes received version 1.
+    assert(node1->read()->version == 1);
+    assert(node2->read()->version == 1);
+    assert(node3->read()->version == 1);
+
+    // Make node 3 unavailable.
+    node3->setAvailable(false);
+
+    const cevix::ClockRecord secondRecord{
+        2,
+        "2026-12-19T10:00:01Z",
+        1797674401000,
+        2000};
+
+    // Two successful writes still satisfy W = 2.
+    assert(cluster.quorumWrite(secondRecord) == 2);
+
+    assert(node1->read()->version == 2);
+    assert(node2->read()->version == 2);
+
+    // Node 3 retained its previous version.
+    node3->setAvailable(true);
+
+    assert(node3->read()->version == 1);
 
     std::cout << "Replication cluster tests passed.\n";
 
