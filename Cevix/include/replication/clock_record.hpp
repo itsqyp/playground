@@ -5,17 +5,19 @@
 #include <cstdint>
 #include <string>
 
-namespace cevix {
+namespace cevix
+{
 
-struct ClockRecord {
-    std::uint64_t version = 0;
+    struct ClockRecord
+    {
+        std::uint64_t version = 0;
 
-    std::string utcTime;
+        std::string utcTime;
 
-    std::int64_t unixMilliseconds = 0;
+        std::int64_t unixMilliseconds = 0;
 
-    std::int64_t elapsedMilliseconds = 0;
-};
+        std::int64_t elapsedMilliseconds = 0;
+    };
 
 } // namespace cevix
 

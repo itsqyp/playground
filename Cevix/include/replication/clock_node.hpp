@@ -7,15 +7,15 @@
 #include <optional>
 #include <string>
 
-struct NodeReadResult
-{
-    bool responded;
-
-    std::optional<ClockRecord> record;
-};
-
 namespace cevix
 {
+
+    struct NodeReadResult
+    {
+        bool responded;
+
+        std::optional<ClockRecord> record;
+    };
 
     class ClockNode
     {
@@ -28,10 +28,11 @@ namespace cevix
 
         std::optional<ClockRecord> read() const;
 
+        NodeReadResult readWithStatus() const;
+
         void setAvailable(bool available);
 
         bool isAvailable() const;
-        NodeReadResult readWithStatus() const;
 
     private:
         std::string id_;
