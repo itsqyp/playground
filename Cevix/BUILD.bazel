@@ -51,6 +51,7 @@ cc_library(
     ],
     hdrs = [
         "include/replication/replication_cluster.hpp",
+        "include/replication/quorum_config.hpp",
     ],
     includes = ["include"],
     deps = [
