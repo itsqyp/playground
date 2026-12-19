@@ -91,4 +91,33 @@ QuorumConfig ReplicationCluster::quorumConfig() const {
     return quorumConfig_;
 }
 
+
+std::size_t ReplicationCluster::quorumWrite(
+    const ClockRecord& record
+) {
+    std::vector<std::shared_ptr<ClockNode>> nodes;
+    QuorumConfig config;
+
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        nodes = nodes_;
+        config = quorumConfig_;
+    }
+
+    if (!config.isValid() || config.totalNodes != nodes.size()) {
+        return 0;
+    }
+
+    std::size_t successfulWrites = 0;
+
+    for (const auto& node : nodes) {
+        if (node->write(record)) {
+            ++successfulWrites;
+        }
+    }
+
+    return successfulWrites;
+}
+
 } // namespace cevix
