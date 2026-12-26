@@ -202,6 +202,7 @@ cc_test(
     ],
     deps = [
         ":replication_cluster",
+        ":clock_node",
     ],
     copts = ["/std:c++17"],
     size = "small",
