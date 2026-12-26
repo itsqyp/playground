@@ -182,6 +182,18 @@ cc_binary(
     copts = ["/std:c++17"],
 )
 
+cc_binary(
+    name = "replication_coordinator",
+    srcs = [
+        "src/replication/network/replication_coordinator_main.cpp",
+    ],
+    deps = [
+        ":replication_cluster",
+        ":remote_clock_node",
+    ],
+    copts = ["/std:c++17"],
+)
+
 
 cc_test(
     name = "clock_engine_test",
