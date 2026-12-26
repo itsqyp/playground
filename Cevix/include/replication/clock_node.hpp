@@ -1,7 +1,9 @@
+
 #ifndef CEVIX_CLOCK_NODE_HPP
 #define CEVIX_CLOCK_NODE_HPP
 
 #include "replication/clock_record.hpp"
+#include "replication/replication_peer.hpp"
 
 #include <mutex>
 #include <optional>
@@ -10,25 +12,18 @@
 namespace cevix
 {
 
-    struct NodeReadResult
-    {
-        bool responded;
-
-        std::optional<ClockRecord> record;
-    };
-
-    class ClockNode
+    class ClockNode : public ReplicationPeer
     {
     public:
         explicit ClockNode(std::string id);
 
-        const std::string &id() const;
+        const std::string &id() const override;
 
-        bool write(const ClockRecord &record);
+        bool write(const ClockRecord &record) override;
 
         std::optional<ClockRecord> read() const;
 
-        NodeReadResult readWithStatus() const;
+        NodeReadResult readWithStatus() const override;
 
         void setAvailable(bool available);
 
