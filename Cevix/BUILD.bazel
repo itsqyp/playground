@@ -41,6 +41,9 @@ cc_library(
         "include/replication/clock_record.hpp",
     ],
     includes = ["include"],
+    deps = [
+    ":replication_peer",
+    ],
     copts = ["/std:c++17"],
 )
 
