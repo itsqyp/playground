@@ -5,7 +5,7 @@
 #include "replication/clock_record.hpp"
 
 #include <string>
-
+#include <optional>
 namespace cevix
 {
 
