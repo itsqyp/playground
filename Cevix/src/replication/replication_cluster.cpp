@@ -2,14 +2,13 @@
 #include "replication/replication_cluster.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 
 namespace cevix
 {
 
     bool ReplicationCluster::addNode(
-        std::shared_ptr<ClockNode> node)
+        std::shared_ptr<ReplicationPeer> node)
     {
         if (!node)
         {
@@ -21,7 +20,7 @@ namespace cevix
         const auto existing = std::find_if(
             nodes_.begin(),
             nodes_.end(),
-            [&node](const std::shared_ptr<ClockNode> &current)
+            [&node](const std::shared_ptr<ReplicationPeer> &current)
             {
                 return current->id() == node->id();
             });
@@ -36,7 +35,7 @@ namespace cevix
         return true;
     }
 
-    std::shared_ptr<ClockNode> ReplicationCluster::getNode(
+    std::shared_ptr<ReplicationPeer> ReplicationCluster::getNode(
         const std::string &id) const
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -44,7 +43,7 @@ namespace cevix
         const auto it = std::find_if(
             nodes_.begin(),
             nodes_.end(),
-            [&id](const std::shared_ptr<ClockNode> &node)
+            [&id](const std::shared_ptr<ReplicationPeer> &node)
             {
                 return node->id() == id;
             });
@@ -57,7 +56,7 @@ namespace cevix
         return *it;
     }
 
-    std::vector<std::shared_ptr<ClockNode>>
+    std::vector<std::shared_ptr<ReplicationPeer>>
     ReplicationCluster::getNodes() const
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -102,7 +101,7 @@ namespace cevix
     std::size_t ReplicationCluster::quorumWrite(
         const ClockRecord &record)
     {
-        std::vector<std::shared_ptr<ClockNode>> nodes;
+        std::vector<std::shared_ptr<ReplicationPeer>> nodes;
         QuorumConfig config;
 
         {
@@ -132,7 +131,7 @@ namespace cevix
 
     QuorumReadResult ReplicationCluster::quorumRead() const
     {
-        std::vector<std::shared_ptr<ClockNode>> nodes;
+        std::vector<std::shared_ptr<ReplicationPeer>> nodes;
         QuorumConfig config;
 
         {
