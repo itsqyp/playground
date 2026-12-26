@@ -46,12 +46,12 @@ namespace cevix
         ReplicationRequest &request,
         std::string &error);
 
+    std::string serializeResponse(const ReplicationResponse &response);
+
     bool parseResponse(
         const std::string &message,
         ReplicationResponse &response,
         std::string &error);
-
-    std::string serializeResponse(const ReplicationResponse &response);
 
 } // namespace cevix
 
