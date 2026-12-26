@@ -59,7 +59,7 @@ cc_library(
     ],
     includes = ["include"],
     deps = [
-        ":clock_node",
+        ":replication_peer",
     ],
     copts = ["/std:c++17"],
 )
