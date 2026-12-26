@@ -39,6 +39,7 @@ cc_library(
     hdrs = [
         "include/replication/clock_node.hpp",
         "include/replication/clock_record.hpp",
+        "include/replication/replication_peer.hpp",
     ],
     includes = ["include"],
     deps = [
