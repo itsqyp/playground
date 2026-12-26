@@ -90,6 +90,16 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+
+cc_library(
+    name = "replication_peer",
+    hdrs = [
+        "include/replication/replication_peer.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
