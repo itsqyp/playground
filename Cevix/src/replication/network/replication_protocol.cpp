@@ -1,6 +1,7 @@
 #include "replication/network/replication_protocol.hpp"
 
 #include <sstream>
+#include <stdexcept>
 #include <vector>
 
 namespace cevix
@@ -174,6 +175,168 @@ namespace cevix
         }
 
         return "ERROR|Unknown response\n";
+    }
+
+    bool parseResponse(
+        const std::string &message,
+        ReplicationResponse &response,
+        std::string &error)
+    {
+        std::vector<std::string> fields;
+
+        std::size_t start = 0;
+
+        while (true)
+        {
+            std::size_t delimiter = message.find('|', start);
+
+            if (delimiter == std::string::npos)
+            {
+                fields.push_back(message.substr(start));
+                break;
+            }
+
+            fields.push_back(message.substr(start, delimiter - start));
+            start = delimiter + 1;
+        }
+
+        // Remove the newline or carriage return from the final field.
+        if (!fields.empty() && !fields.back().empty())
+        {
+            while (
+                !fields.back().empty() &&
+                (fields.back().back() == '\n' || fields.back().back() == '\r'))
+            {
+                fields.back().pop_back();
+            }
+        }
+
+        if (fields.empty())
+        {
+            error = "Empty response";
+            return false;
+        }
+
+        if (fields[0] == "ERROR")
+        {
+            if (fields.size() != 2 || fields[1].empty())
+            {
+                error = "Invalid error response";
+                return false;
+            }
+
+            response.type = ReplicationResponseType::Error;
+            response.record = std::nullopt;
+            response.error = fields[1];
+
+            return true;
+        }
+
+        if (fields[0] != "OK" || fields.size() < 2)
+        {
+            error = "Invalid response format";
+            return false;
+        }
+
+        if (fields[1] == "EMPTY")
+        {
+            if (fields.size() != 2)
+            {
+                error = "Invalid EMPTY response";
+                return false;
+            }
+
+            response.type = ReplicationResponseType::Empty;
+            response.record = std::nullopt;
+            response.error.clear();
+
+            return true;
+        }
+
+        if (fields[1] == "WRITTEN")
+        {
+            if (fields.size() != 2)
+            {
+                error = "Invalid WRITTEN response";
+                return false;
+            }
+
+            response.type = ReplicationResponseType::Written;
+            response.record = std::nullopt;
+            response.error.clear();
+
+            return true;
+        }
+
+        if (fields[1] == "RECORD")
+        {
+            if (fields.size() != 6)
+            {
+                error = "Invalid RECORD response";
+                return false;
+            }
+
+            try
+            {
+                std::size_t parsed = 0;
+
+                if (fields[2].empty() || fields[2][0] == '-')
+                {
+                    error = "Invalid record version";
+                    return false;
+                }
+
+                ClockRecord record;
+
+                record.version = std::stoull(fields[2], &parsed);
+
+                if (parsed != fields[2].size())
+                {
+                    error = "Invalid record version";
+                    return false;
+                }
+
+                if (fields[3].empty())
+                {
+                    error = "Empty UTC timestamp";
+                    return false;
+                }
+
+                record.utcTime = fields[3];
+
+                record.unixMilliseconds =
+                    std::stoll(fields[4], &parsed);
+
+                if (parsed != fields[4].size())
+                {
+                    error = "Invalid Unix timestamp";
+                    return false;
+                }
+
+                record.elapsedMilliseconds =
+                    std::stoll(fields[5], &parsed);
+
+                if (parsed != fields[5].size())
+                {
+                    error = "Invalid elapsed time";
+                    return false;
+                }
+
+                response.type = ReplicationResponseType::Record;
+                response.record = record;
+                response.error.clear();
+
+                return true;
+            }
+            catch (const std::exception &)
+            {
+                error = "Invalid numeric field in RECORD response";
+                return false;
+            }
+        }
+
+        error = "Unknown response type";
+        return false;
     }
 
 } // namespace cevix
