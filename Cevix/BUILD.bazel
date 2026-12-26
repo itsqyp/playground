@@ -104,6 +104,24 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+
+cc_library(
+    name = "remote_clock_node",
+    srcs = [
+        "src/replication/network/remote_clock_node.cpp",
+    ],
+    hdrs = [
+        "include/replication/network/remote_clock_node.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+    deps = [
+        ":replication_peer",
+        ":replication_protocol",
+        "@boost.asio",
+    ],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
