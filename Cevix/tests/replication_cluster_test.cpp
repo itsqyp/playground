@@ -1,6 +1,6 @@
 
 #include "replication/replication_cluster.hpp"
-
+#include "replication/clock_node.hpp"
 #include <cassert>
 #include <iostream>
 #include <memory>
