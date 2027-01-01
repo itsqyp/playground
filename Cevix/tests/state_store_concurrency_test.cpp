@@ -238,7 +238,7 @@ int main()
 
         for (int t = 0; t < threadCount; ++t)
         {
-            threads.emplace_back([&shardedStore, t]()
+            threads.emplace_back([&shardedStore, t, operationsPerThread]()
                                  {
                 for (int i = 0; i < operationsPerThread; ++i)
                 {
