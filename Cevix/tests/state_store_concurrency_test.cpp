@@ -24,7 +24,7 @@ int main()
 
         for (int t = 0; t < threadCount; ++t)
         {
-            threads.emplace_back([&store, t]()
+            threads.emplace_back([&store, t, operationsPerThread]()
                                  {
                 for (int i = 0; i < operationsPerThread; ++i)
                 {
@@ -59,7 +59,7 @@ int main()
 
         for (int t = 0; t < threadCount; ++t)
         {
-            threads.emplace_back([&store, &successfulReads]()
+            threads.emplace_back([&store, &successfulReads, operationsPerThread]()
                                  {
                 for (int i = 0; i < operationsPerThread; ++i)
                 {
@@ -96,7 +96,7 @@ int main()
 
         for (int t = 0; t < mixedThreadCount; ++t)
         {
-            threads.emplace_back([&store, &completedOperations, t]()
+            threads.emplace_back([&store, &completedOperations, t, mixedOperations]()
                                  {
                 for (int i = 0; i < mixedOperations; ++i)
                 {
