@@ -40,7 +40,6 @@ namespace cevix
             }
 
         private:
-            std::function<void(const std::string &)> recordClient_;
             void readRequest()
             {
                 auto self = shared_from_this();
@@ -49,8 +48,10 @@ namespace cevix
                     socket_,
                     buffer_,
                     '\n',
-                    [self](const boost::system::error_code &error,
-                           std::size_t /* bytesTransferred */)
+                    [self](
+                        const boost::system::error_code &error,
+                        std::size_t /* bytesTransferred */
+                    )
                     {
                         if (error)
                         {
@@ -74,7 +75,8 @@ namespace cevix
                         }
 
                         const std::string clientId =
-                            request.substr(std::char_traits<char>::length(prefix));
+                            request.substr(
+                                std::char_traits<char>::length(prefix));
 
                         if (clientId.empty() || clientId.size() > 128)
                         {
@@ -83,6 +85,7 @@ namespace cevix
                             return;
                         }
 
+                        // Record this client in HyperLogLog.
                         self->recordClient_(clientId);
 
                         const auto snapshot = self->clock_.read();
@@ -108,8 +111,10 @@ namespace cevix
                 boost::asio::async_write(
                     socket_,
                     boost::asio::buffer(*response_),
-                    [self](const boost::system::error_code &error,
-                           std::size_t /* bytesTransferred */)
+                    [self](
+                        const boost::system::error_code &error,
+                        std::size_t /* bytesTransferred */
+                    )
                     {
                         if (error)
                         {
@@ -167,6 +172,8 @@ namespace cevix
             tcp::socket socket_;
             ClockEngine &clock_;
 
+            std::function<void(const std::string &)> recordClient_;
+
             boost::asio::streambuf buffer_;
             std::shared_ptr<std::string> response_;
         };
@@ -182,6 +189,18 @@ namespace cevix
           retryTimer_(ioContext_),
           signals_(ioContext_)
     {
+    }
+
+    void ClockServer::recordClient(const std::string &clientId)
+    {
+        std::lock_guard<std::mutex> lock(clientMutex_);
+        clients_.add(clientId);
+    }
+
+    double ClockServer::estimatedUniqueClients() const
+    {
+        std::lock_guard<std::mutex> lock(clientMutex_);
+        return clients_.estimate();
     }
 
     void ClockServer::start()
@@ -201,7 +220,6 @@ namespace cevix
         std::cout << "Cevix TCP server listening on port "
                   << port_ << '\n';
 
-        // Listen for shutdown signals.
         signals_.add(SIGINT);
         signals_.add(SIGTERM);
 
@@ -238,13 +256,10 @@ namespace cevix
 
                 boost::system::error_code ignored;
 
-                // Stop accepting new connections.
                 acceptor_.close(ignored);
 
-                // Cancel any scheduled accept retry.
                 retryTimer_.cancel();
 
-                // Remove the outstanding signal wait.
                 signals_.cancel();
             });
     }
@@ -273,15 +288,17 @@ namespace cevix
 
                     std::make_shared<ClientSession>(
                         std::move(*socket),
-                        clock_)
+                        clock_,
+                        [this](const std::string &clientId)
+                        {
+                            recordClient(clientId);
+                        })
                         ->start();
 
-                    // Immediately prepare to accept another client.
                     acceptNext();
                     return;
                 }
 
-                // These errors do not require another accept attempt.
                 if (error == boost::asio::error::operation_aborted ||
                     !acceptor_.is_open())
                 {
@@ -292,11 +309,12 @@ namespace cevix
                           << error.message()
                           << ". Retrying in 1 second...\n";
 
-                // Schedule a delayed retry instead of retrying immediately.
-                retryTimer_.expires_after(std::chrono::seconds(1));
+                retryTimer_.expires_after(
+                    std::chrono::seconds(1));
 
                 retryTimer_.async_wait(
-                    [this](const boost::system::error_code &timerError)
+                    [this](
+                        const boost::system::error_code &timerError)
                     {
                         if (!timerError && acceptor_.is_open())
                         {
