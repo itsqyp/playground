@@ -141,6 +141,14 @@ cc_library(
     includes = ["include"],
 )
 
+cc_library(
+    name = "command_processor",
+    srcs = ["src/storage/command_processor.cpp"],
+    hdrs = ["include/storage/command_processor.hpp"],
+    includes = ["include"],
+    deps = [":state_store"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
@@ -250,4 +258,14 @@ cc_test(
     name = "state_store_test",
     srcs = ["tests/state_store_test.cpp"],
     deps = [":state_store"],
+)
+
+
+cc_test(
+    name = "command_processor_test",
+    srcs = ["tests/command_processor_test.cpp"],
+    deps = [
+        ":command_processor",
+        ":state_store",
+    ],
 )
