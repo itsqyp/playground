@@ -194,7 +194,12 @@ namespace cevix
     void ClockServer::recordClient(const std::string &clientId)
     {
         std::lock_guard<std::mutex> lock(clientMutex_);
+
         clients_.add(clientId);
+
+        std::cout << "Client ID: " << clientId << '\n';
+        std::cout << "Estimated unique clients: "
+                  << clients_.estimate() << '\n';
     }
 
     double ClockServer::estimatedUniqueClients() const
