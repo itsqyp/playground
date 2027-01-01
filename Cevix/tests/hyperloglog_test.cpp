@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
+#include <cassert>
 
 namespace
 {
@@ -114,6 +115,63 @@ namespace
         }
     }
 
+    void testMerge()
+    {
+        cevix::HyperLogLog first;
+        cevix::HyperLogLog second;
+
+        std::unordered_set<std::string> exact;
+
+        for (int i = 0; i < 5000; ++i)
+        {
+            std::string client = "client-" + std::to_string(i);
+
+            first.add(client);
+            exact.insert(client);
+        }
+
+        for (int i = 3000; i < 8000; ++i)
+        {
+            std::string client = "client-" + std::to_string(i);
+
+            second.add(client);
+            exact.insert(client);
+        }
+
+        first.merge(second);
+
+        double actual = static_cast<double>(exact.size());
+        double estimated = first.estimate();
+
+        double error = std::abs(estimated - actual) / actual;
+
+        std::cout << "Merge test:\n";
+        std::cout << "Actual unique clients: " << actual << '\n';
+        std::cout << "Estimated unique clients: " << estimated << '\n';
+        std::cout << "Error: " << error * 100.0 << "%\n";
+
+        assert(error <= 0.03);
+    }
+
+    void testMergeDifferentPrecision()
+    {
+        cevix::HyperLogLog first(10);
+        cevix::HyperLogLog second(14);
+
+        bool exceptionThrown = false;
+
+        try
+        {
+            first.merge(second);
+        }
+        catch (const std::invalid_argument &)
+        {
+            exceptionThrown = true;
+        }
+
+        assert(exceptionThrown);
+    }
+
 }
 
 int main()
@@ -125,6 +183,8 @@ int main()
         testUniqueClients();
         testDuplicateClients();
         testClear();
+        testMerge();
+        testMergeDifferentPrecision();
 
         std::cout << "\nAll HyperLogLog tests passed.\n";
 
