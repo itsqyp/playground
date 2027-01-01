@@ -39,4 +39,43 @@ namespace cevix
         return result;
     }
 
+    void HyperLogLog::add(const std::string &value)
+    {
+        const std::uint64_t hashedValue = hash(value);
+
+        // Select the register using the first precision_ bits.
+        const std::size_t index =
+            hashedValue >> (64 - precision_);
+
+        // Keep the remaining 64 - precision_ bits.
+        const std::uint64_t remainingBits =
+            hashedValue << precision_;
+
+        // Calculate the leading-zero rank.
+        std::uint8_t rank = 1;
+
+        if (remainingBits == 0)
+        {
+            rank = 64 - precision_ + 1;
+        }
+        else
+        {
+            const std::uint64_t mask =
+                std::uint64_t{1} << 63;
+
+            std::uint64_t bits = remainingBits;
+
+            while ((bits & mask) == 0)
+            {
+                ++rank;
+                bits <<= 1;
+            }
+        }
+
+        // Keep the maximum rank observed in this register.
+        registers_[index] = std::max(
+            registers_[index],
+            rank);
+    }
+
 } // namespace cevix
