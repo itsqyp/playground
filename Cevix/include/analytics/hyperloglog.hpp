@@ -36,5 +36,4 @@ namespace cevix
     };
 
 } // namespace cevix
-
 #endif

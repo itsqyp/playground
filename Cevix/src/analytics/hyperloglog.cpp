@@ -152,4 +152,18 @@ namespace cevix
         return rawEstimate;
     }
 
+    void HyperLogLog::merge(const HyperLogLog &other)
+    {
+        if (precision_ != other.precision_)
+        {
+            throw std::invalid_argument(
+                "Cannot merge HyperLogLog instances with different precision");
+        }
+
+        for (std::size_t i = 0; i < registerCount_; ++i)
+        {
+            registers_[i] = std::max(registers_[i], other.registers_[i]);
+        }
+    }
+
 } // namespace cevix
