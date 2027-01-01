@@ -149,6 +149,18 @@ cc_library(
     deps = [":state_store"],
 )
 
+cc_library(
+    name = "state_server_lib",
+    srcs = ["src/storage/state_server.cpp"],
+    hdrs = ["include/storage/state_server.hpp"],
+    includes = ["include"],
+    deps = [
+        ":command_processor",
+        ":state_store",
+        "@boost.asio",
+    ],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
@@ -216,6 +228,12 @@ cc_binary(
         ":remote_clock_node",
     ],
     copts = ["/std:c++17"],
+)
+
+cc_binary(
+    name = "state_server",
+    srcs = ["src/storage/state_server_main.cpp"],
+    deps = [":state_server_lib"],
 )
 
 cc_test(
