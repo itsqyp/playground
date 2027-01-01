@@ -26,9 +26,11 @@ namespace cevix
         public:
             ClientSession(
                 tcp::socket socket,
-                ClockEngine &clock)
+                ClockEngine &clock,
+                std::function<void(const std::string &)> recordClient)
                 : socket_(std::move(socket)),
-                  clock_(clock)
+                  clock_(clock),
+                  recordClient_(std::move(recordClient))
             {
             }
 
@@ -38,6 +40,7 @@ namespace cevix
             }
 
         private:
+            std::function<void(const std::string &)> recordClient_;
             void readRequest()
             {
                 auto self = shared_from_this();
@@ -61,12 +64,26 @@ namespace cevix
                         std::string request;
                         std::getline(input, request);
 
-                        if (request != "GET_TIME")
+                        constexpr const char *prefix = "GET_TIME|";
+
+                        if (request.rfind(prefix, 0) != 0)
                         {
                             self->writeResponse(
-                                "ERROR: Expected GET_TIME\n");
+                                "ERROR: Expected GET_TIME|client-id\n");
                             return;
                         }
+
+                        const std::string clientId =
+                            request.substr(std::char_traits<char>::length(prefix));
+
+                        if (clientId.empty() || clientId.size() > 128)
+                        {
+                            self->writeResponse(
+                                "ERROR: Invalid client ID\n");
+                            return;
+                        }
+
+                        self->recordClient_(clientId);
 
                         const auto snapshot = self->clock_.read();
 
