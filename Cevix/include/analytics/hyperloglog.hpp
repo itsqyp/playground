@@ -23,6 +23,8 @@ namespace cevix
 
         std::size_t registerCount() const;
 
+        void merge(const HyperLogLog &other);
+
     private:
         std::uint8_t precision_;
 
