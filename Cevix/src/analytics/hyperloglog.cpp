@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <cmath>
 
 namespace cevix
 {
@@ -86,6 +87,59 @@ namespace cevix
     std::size_t HyperLogLog::registerCount() const
     {
         return registerCount_;
+    }
+
+    double HyperLogLog::estimate() const
+    {
+        const double m = static_cast<double>(registerCount_);
+
+        double sum = 0.0;
+
+        std::size_t zeroRegisters = 0;
+
+        // Calculate the harmonic sum and count empty registers.
+        for (const std::uint8_t rank : registers_)
+        {
+            sum += std::pow(2.0, -static_cast<double>(rank));
+
+            if (rank == 0)
+            {
+                ++zeroRegisters;
+            }
+        }
+
+        // Calculate the alpha correction constant.
+        double alpha;
+
+        if (registerCount_ == 16)
+        {
+            alpha = 0.673;
+        }
+        else if (registerCount_ == 32)
+        {
+            alpha = 0.697;
+        }
+        else if (registerCount_ == 64)
+        {
+            alpha = 0.709;
+        }
+        else
+        {
+            alpha = 0.7213 / (1.0 + 1.079 / m);
+        }
+
+        // Raw HyperLogLog estimate.
+        const double rawEstimate =
+            alpha * m * m / sum;
+
+        // Apply linear counting for small cardinalities.
+        if (rawEstimate <= 2.5 * m && zeroRegisters > 0)
+        {
+            return m * std::log(
+                           m / static_cast<double>(zeroRegisters));
+        }
+
+        return rawEstimate;
     }
 
 } // namespace cevix
