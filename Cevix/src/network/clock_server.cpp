@@ -8,271 +8,285 @@
 #include <utility>
 #include <chrono>
 #include <csignal>
+#include <functional>
+#include <mutex>
 
-namespace cevix {
+namespace cevix
+{
 
-namespace {
+    namespace
+    {
 
-using boost::asio::ip::tcp;
+        using boost::asio::ip::tcp;
 
+        class ClientSession
+            : public std::enable_shared_from_this<ClientSession>
+        {
 
-class ClientSession
-    : public std::enable_shared_from_this<ClientSession> {
+        public:
+            ClientSession(
+                tcp::socket socket,
+                ClockEngine &clock)
+                : socket_(std::move(socket)),
+                  clock_(clock)
+            {
+            }
 
-public:
-    ClientSession(
-        tcp::socket socket,
-        ClockEngine& clock
-    )
-        : socket_(std::move(socket)),
-          clock_(clock) {
+            void start()
+            {
+                readRequest();
+            }
+
+        private:
+            void readRequest()
+            {
+                auto self = shared_from_this();
+
+                boost::asio::async_read_until(
+                    socket_,
+                    buffer_,
+                    '\n',
+                    [self](const boost::system::error_code &error,
+                           std::size_t /* bytesTransferred */)
+                    {
+                        if (error)
+                        {
+                            self->handleError("reading request", error);
+                            self->closeSocket();
+                            return;
+                        }
+
+                        std::istream input(&self->buffer_);
+
+                        std::string request;
+                        std::getline(input, request);
+
+                        if (request != "GET_TIME")
+                        {
+                            self->writeResponse(
+                                "ERROR: Expected GET_TIME\n");
+                            return;
+                        }
+
+                        const auto snapshot = self->clock_.read();
+
+                        std::ostringstream response;
+
+                        response << "UTC="
+                                 << snapshot.utcTime
+                                 << ";ELAPSED_MS="
+                                 << self->clock_.elapsed()
+                                 << '\n';
+
+                        self->writeResponse(response.str());
+                    });
+            }
+
+            void writeResponse(const std::string &message)
+            {
+                auto self = shared_from_this();
+
+                response_ = std::make_shared<std::string>(message);
+
+                boost::asio::async_write(
+                    socket_,
+                    boost::asio::buffer(*response_),
+                    [self](const boost::system::error_code &error,
+                           std::size_t /* bytesTransferred */)
+                    {
+                        if (error)
+                        {
+                            self->handleError("writing response", error);
+                            self->closeSocket();
+                            return;
+                        }
+
+                        self->closeSocket();
+                    });
+            }
+
+            void handleError(
+                const char *operation,
+                const boost::system::error_code &error)
+            {
+                if (error == boost::asio::error::eof)
+                {
+                    std::cout << "Client disconnected during "
+                              << operation << ".\n";
+                }
+                else if (error == boost::asio::error::connection_reset)
+                {
+                    std::cout << "Client connection was reset during "
+                              << operation << ".\n";
+                }
+                else if (error == boost::asio::error::broken_pipe)
+                {
+                    std::cout << "Client closed the connection during "
+                              << operation << ".\n";
+                }
+                else if (error == boost::asio::error::operation_aborted)
+                {
+                    // Expected when an asynchronous operation is cancelled.
+                }
+                else
+                {
+                    std::cerr << "Client error during "
+                              << operation << ": "
+                              << error.message() << '\n';
+                }
+            }
+
+            void closeSocket()
+            {
+                boost::system::error_code ignored;
+
+                socket_.shutdown(
+                    tcp::socket::shutdown_both,
+                    ignored);
+
+                socket_.close(ignored);
+            }
+
+            tcp::socket socket_;
+            ClockEngine &clock_;
+
+            boost::asio::streambuf buffer_;
+            std::shared_ptr<std::string> response_;
+        };
+
+    } // anonymous namespace
+
+    ClockServer::ClockServer(
+        ClockEngine &clock,
+        unsigned short port)
+        : clock_(clock),
+          port_(port),
+          acceptor_(ioContext_),
+          retryTimer_(ioContext_),
+          signals_(ioContext_)
+    {
     }
 
-    void start() {
-        readRequest();
-    }
+    void ClockServer::start()
+    {
+        const tcp::endpoint endpoint(
+            tcp::v4(),
+            port_);
 
-private:
-    void readRequest() {
-        auto self = shared_from_this();
+        acceptor_.open(endpoint.protocol());
 
-        boost::asio::async_read_until(
-            socket_,
-            buffer_,
-            '\n',
-            [self](const boost::system::error_code& error,
-                   std::size_t /* bytesTransferred */) {
+        acceptor_.set_option(
+            tcp::acceptor::reuse_address(true));
 
-                if (error) {
-                    self->handleError("reading request", error);
-                    self->closeSocket();
+        acceptor_.bind(endpoint);
+        acceptor_.listen();
+
+        std::cout << "Cevix TCP server listening on port "
+                  << port_ << '\n';
+
+        // Listen for shutdown signals.
+        signals_.add(SIGINT);
+        signals_.add(SIGTERM);
+
+        signals_.async_wait(
+            [this](
+                const boost::system::error_code &error,
+                int signal)
+            {
+                if (error)
+                {
                     return;
                 }
 
-                std::istream input(&self->buffer_);
+                std::cout << "\nReceived shutdown signal "
+                          << signal << ".\n";
 
-                std::string request;
-                std::getline(input, request);
+                stop();
+            });
 
-                if (request != "GET_TIME") {
-                    self->writeResponse(
-                        "ERROR: Expected GET_TIME\n"
-                    );
-                    return;
-                }
+        acceptNext();
 
-                const auto snapshot = self->clock_.read();
+        ioContext_.run();
 
-                std::ostringstream response;
-
-                response << "UTC="
-                         << snapshot.utcTime
-                         << ";ELAPSED_MS="
-                         << self->clock_.elapsed()
-                         << '\n';
-
-                self->writeResponse(response.str());
-            }
-        );
+        std::cout << "Cevix server has shut down gracefully.\n";
     }
 
-    void writeResponse(const std::string& message) {
-        auto self = shared_from_this();
+    void ClockServer::stop()
+    {
+        boost::asio::post(
+            ioContext_,
+            [this]()
+            {
+                std::cout << "Stopping server...\n";
 
-        response_ = std::make_shared<std::string>(message);
+                boost::system::error_code ignored;
 
-        boost::asio::async_write(
-            socket_,
-            boost::asio::buffer(*response_),
-            [self](const boost::system::error_code& error,
-                   std::size_t /* bytesTransferred */) {
+                // Stop accepting new connections.
+                acceptor_.close(ignored);
 
-                if (error) {
-                    self->handleError("writing response", error);
-                    self->closeSocket();
-                    return;
-                }
+                // Cancel any scheduled accept retry.
+                retryTimer_.cancel();
 
-                self->closeSocket();
-            }
-        );
+                // Remove the outstanding signal wait.
+                signals_.cancel();
+            });
     }
 
-    void handleError(
-        const char* operation,
-        const boost::system::error_code& error
-    ) {
-        if (error == boost::asio::error::eof) {
-            std::cout << "Client disconnected during "
-                      << operation << ".\n";
-        }
-        else if (error == boost::asio::error::connection_reset) {
-            std::cout << "Client connection was reset during "
-                      << operation << ".\n";
-        }
-        else if (error == boost::asio::error::broken_pipe) {
-            std::cout << "Client closed the connection during "
-                      << operation << ".\n";
-        }
-        else if (error == boost::asio::error::operation_aborted) {
-            // Expected when an asynchronous operation is cancelled.
-        }
-        else {
-            std::cerr << "Client error during "
-                      << operation << ": "
-                      << error.message() << '\n';
-        }
-    }
+    void ClockServer::acceptNext()
+    {
+        auto socket = std::make_shared<tcp::socket>(ioContext_);
 
-    void closeSocket() {
-        boost::system::error_code ignored;
+        acceptor_.async_accept(
+            *socket,
+            [this, socket](
+                const boost::system::error_code &error)
+            {
+                if (!error)
+                {
+                    boost::system::error_code endpointError;
 
-        socket_.shutdown(
-            tcp::socket::shutdown_both,
-            ignored
-        );
+                    const auto endpoint =
+                        socket->remote_endpoint(endpointError);
 
-        socket_.close(ignored);
-    }
-
-    tcp::socket socket_;
-    ClockEngine& clock_;
-
-    boost::asio::streambuf buffer_;
-    std::shared_ptr<std::string> response_;
-};
-
-
-} // anonymous namespace
-
-ClockServer::ClockServer(
-    ClockEngine& clock,
-    unsigned short port
-)
-    : clock_(clock),
-      port_(port),
-      acceptor_(ioContext_),
-      retryTimer_(ioContext_),
-      signals_(ioContext_) {
-}
-
-void ClockServer::start() {
-    const tcp::endpoint endpoint(
-        tcp::v4(),
-        port_
-    );
-
-    acceptor_.open(endpoint.protocol());
-
-    acceptor_.set_option(
-        tcp::acceptor::reuse_address(true)
-    );
-
-    acceptor_.bind(endpoint);
-    acceptor_.listen();
-
-    std::cout << "Cevix TCP server listening on port "
-              << port_ << '\n';
-
-    // Listen for shutdown signals.
-    signals_.add(SIGINT);
-    signals_.add(SIGTERM);
-
-    signals_.async_wait(
-        [this](
-            const boost::system::error_code& error,
-            int signal
-        ) {
-            if (error) {
-                return;
-            }
-
-            std::cout << "\nReceived shutdown signal "
-                      << signal << ".\n";
-
-            stop();
-        }
-    );
-
-    acceptNext();
-
-    ioContext_.run();
-
-    std::cout << "Cevix server has shut down gracefully.\n";
-}
-
-void ClockServer::stop() {
-    boost::asio::post(
-        ioContext_,
-        [this]() {
-            std::cout << "Stopping server...\n";
-
-            boost::system::error_code ignored;
-
-            // Stop accepting new connections.
-            acceptor_.close(ignored);
-
-            // Cancel any scheduled accept retry.
-            retryTimer_.cancel();
-
-            // Remove the outstanding signal wait.
-            signals_.cancel();
-        }
-    );
-}
-
-void ClockServer::acceptNext() {
-    auto socket = std::make_shared<tcp::socket>(ioContext_);
-
-    acceptor_.async_accept(
-        *socket,
-        [this, socket](
-            const boost::system::error_code& error
-        ) {
-            if (!error) {
-                boost::system::error_code endpointError;
-
-                const auto endpoint =
-                    socket->remote_endpoint(endpointError);
-
-                if (!endpointError) {
-                    std::cout << "Client connected: "
-                              << endpoint << '\n';
-                }
-
-                std::make_shared<ClientSession>(
-                    std::move(*socket),
-                    clock_
-                )->start();
-
-                // Immediately prepare to accept another client.
-                acceptNext();
-                return;
-            }
-
-            // These errors do not require another accept attempt.
-            if (error == boost::asio::error::operation_aborted ||
-                !acceptor_.is_open()) {
-                return;
-            }
-
-            std::cerr << "Accept error: "
-                      << error.message()
-                      << ". Retrying in 1 second...\n";
-
-            // Schedule a delayed retry instead of retrying immediately.
-            retryTimer_.expires_after(std::chrono::seconds(1));
-
-            retryTimer_.async_wait(
-                [this](const boost::system::error_code& timerError) {
-                    if (!timerError && acceptor_.is_open()) {
-                        acceptNext();
+                    if (!endpointError)
+                    {
+                        std::cout << "Client connected: "
+                                  << endpoint << '\n';
                     }
-                }
-            );
-        }
-    );
-}
 
+                    std::make_shared<ClientSession>(
+                        std::move(*socket),
+                        clock_)
+                        ->start();
+
+                    // Immediately prepare to accept another client.
+                    acceptNext();
+                    return;
+                }
+
+                // These errors do not require another accept attempt.
+                if (error == boost::asio::error::operation_aborted ||
+                    !acceptor_.is_open())
+                {
+                    return;
+                }
+
+                std::cerr << "Accept error: "
+                          << error.message()
+                          << ". Retrying in 1 second...\n";
+
+                // Schedule a delayed retry instead of retrying immediately.
+                retryTimer_.expires_after(std::chrono::seconds(1));
+
+                retryTimer_.async_wait(
+                    [this](const boost::system::error_code &timerError)
+                    {
+                        if (!timerError && acceptor_.is_open())
+                        {
+                            acceptNext();
+                        }
+                    });
+            });
+    }
 
 } // namespace cevix
