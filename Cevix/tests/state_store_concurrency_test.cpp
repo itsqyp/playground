@@ -1,0 +1,168 @@
+#include "storage/state_store.hpp"
+#include "storage/command_processor.hpp"
+
+#include <atomic>
+#include <cassert>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
+
+int main()
+{
+    cevix::StateStore store;
+
+    constexpr int threadCount = 8;
+    constexpr int operationsPerThread = 10000;
+
+    // ------------------------------------------------
+    // Test 1: Concurrent writes to separate keys
+    // ------------------------------------------------
+
+    {
+        std::vector<std::thread> threads;
+
+        for (int t = 0; t < threadCount; ++t)
+        {
+            threads.emplace_back([&store, t]()
+                                 {
+                for (int i = 0; i < operationsPerThread; ++i)
+                {
+                    std::string key =
+                        "thread:" + std::to_string(t) +
+                        ":key:" + std::to_string(i);
+
+                    store.set(key, std::to_string(i));
+                } });
+        }
+
+        for (auto &thread : threads)
+        {
+            thread.join();
+        }
+
+        assert(store.size() ==
+               static_cast<std::size_t>(
+                   threadCount * operationsPerThread));
+
+        std::cout << "Concurrent writes test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 2: Concurrent reads
+    // ------------------------------------------------
+
+    {
+        std::atomic<int> successfulReads{0};
+
+        std::vector<std::thread> threads;
+
+        for (int t = 0; t < threadCount; ++t)
+        {
+            threads.emplace_back([&store, &successfulReads]()
+                                 {
+                for (int i = 0; i < operationsPerThread; ++i)
+                {
+                    auto value = store.get("thread:0:key:100");
+
+                    if (value.has_value() && value.value() == "100")
+                    {
+                        successfulReads.fetch_add(1);
+                    }
+                } });
+        }
+
+        for (auto &thread : threads)
+        {
+            thread.join();
+        }
+
+        assert(successfulReads == threadCount * operationsPerThread);
+
+        std::cout << "Concurrent reads test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 3: Mixed concurrent reads and writes
+    // ------------------------------------------------
+
+    {
+        constexpr int mixedThreadCount = 8;
+        constexpr int mixedOperations = 10000;
+
+        std::atomic<int> completedOperations{0};
+
+        std::vector<std::thread> threads;
+
+        for (int t = 0; t < mixedThreadCount; ++t)
+        {
+            threads.emplace_back([&store, &completedOperations, t]()
+                                 {
+                for (int i = 0; i < mixedOperations; ++i)
+                {
+                    if (t % 2 == 0)
+                    {
+                        store.set(
+                            "shared:" + std::to_string(i % 100),
+                            std::to_string(i));
+                    }
+                    else
+                    {
+                        store.get(
+                            "shared:" + std::to_string(i % 100));
+                    }
+
+                    completedOperations.fetch_add(1);
+                } });
+        }
+
+        for (auto &thread : threads)
+        {
+            thread.join();
+        }
+
+        assert(completedOperations ==
+               mixedThreadCount * mixedOperations);
+
+        std::cout << "Mixed workload test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 4: Concurrent command processing
+    // ------------------------------------------------
+
+    {
+        cevix::CommandProcessor processor(store);
+
+        std::vector<std::thread> threads;
+
+        for (int t = 0; t < threadCount; ++t)
+        {
+            threads.emplace_back([&processor, t]()
+                                 {
+                for (int i = 0; i < 1000; ++i)
+                {
+                    const std::string key =
+                        "command:" + std::to_string(t) +
+                        ":" + std::to_string(i);
+
+                    assert(processor.execute(
+                        "SET " + key + " value") == "OK");
+
+                    assert(processor.execute(
+                        "GET " + key) == "value");
+                } });
+        }
+
+        for (auto &thread : threads)
+        {
+            thread.join();
+        }
+
+        std::cout << "Concurrent command processing test passed.\n";
+    }
+
+    std::cout << "\nAll concurrency tests passed.\n";
+
+    return 0;
+}
