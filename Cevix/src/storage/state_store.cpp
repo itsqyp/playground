@@ -1,25 +1,65 @@
 #include "storage/state_store.hpp"
 
 #include <mutex>
-#include <shared_mutex>
-#include <utility>
+#include <stdexcept>
+#include <functional>
 
 namespace cevix
 {
-    void StateStore::set(const std::string &key, const std::string &value)
+    StateStore::StateStore(std::size_t shardCount)
     {
-        std::unique_lock<std::shared_mutex> lock(mutex_);
+        if (shardCount == 0)
+        {
+            throw std::invalid_argument(
+                "StateStore must have at least one shard");
+        }
 
-        data_[key] = value;
+        shards_.reserve(shardCount);
+
+        for (std::size_t i = 0; i < shardCount; ++i)
+        {
+            shards_.push_back(std::make_unique<Shard>());
+        }
     }
 
-    std::optional<std::string> StateStore::get(const std::string &key) const
+    StateStore::Shard &StateStore::getShard(const std::string &key)
     {
-        std::shared_lock<std::shared_mutex> lock(mutex_);
+        const std::size_t index =
+            std::hash<std::string>{}(key) % shards_.size();
 
-        auto it = data_.find(key);
+        return *shards_[index];
+    }
 
-        if (it == data_.end())
+    const StateStore::Shard &StateStore::getShard(
+        const std::string &key) const
+    {
+        const std::size_t index =
+            std::hash<std::string>{}(key) % shards_.size();
+
+        return *shards_[index];
+    }
+
+    void StateStore::set(
+        const std::string &key,
+        const std::string &value)
+    {
+        Shard &shard = getShard(key);
+
+        std::unique_lock<std::shared_mutex> lock(shard.mutex);
+
+        shard.data[key] = value;
+    }
+
+    std::optional<std::string> StateStore::get(
+        const std::string &key) const
+    {
+        const Shard &shard = getShard(key);
+
+        std::shared_lock<std::shared_mutex> lock(shard.mutex);
+
+        auto it = shard.data.find(key);
+
+        if (it == shard.data.end())
         {
             return std::nullopt;
         }
@@ -29,29 +69,56 @@ namespace cevix
 
     bool StateStore::remove(const std::string &key)
     {
-        std::unique_lock<std::shared_mutex> lock(mutex_);
+        Shard &shard = getShard(key);
 
-        return data_.erase(key) > 0;
+        std::unique_lock<std::shared_mutex> lock(shard.mutex);
+
+        return shard.data.erase(key) > 0;
     }
 
     bool StateStore::exists(const std::string &key) const
     {
-        std::shared_lock<std::shared_mutex> lock(mutex_);
+        const Shard &shard = getShard(key);
 
-        return data_.find(key) != data_.end();
+        std::shared_lock<std::shared_mutex> lock(shard.mutex);
+
+        return shard.data.find(key) != shard.data.end();
     }
 
     std::size_t StateStore::size() const
     {
-        std::shared_lock<std::shared_mutex> lock(mutex_);
+        std::size_t total = 0;
 
-        return data_.size();
+        for (const auto &shard : shards_)
+        {
+            std::shared_lock<std::shared_mutex> lock(shard->mutex);
+
+            total += shard->data.size();
+        }
+
+        return total;
     }
 
     void StateStore::clear()
     {
-        std::unique_lock<std::shared_mutex> lock(mutex_);
+        // Lock every shard before clearing any of them.
+        std::vector<std::unique_lock<std::shared_mutex>> locks;
 
-        data_.clear();
+        locks.reserve(shards_.size());
+
+        for (const auto &shard : shards_)
+        {
+            locks.emplace_back(shard->mutex);
+        }
+
+        for (const auto &shard : shards_)
+        {
+            shard->data.clear();
+        }
+    }
+
+    std::size_t StateStore::shardCount() const noexcept
+    {
+        return shards_.size();
     }
 }
