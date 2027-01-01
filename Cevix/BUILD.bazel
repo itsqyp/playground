@@ -269,3 +269,12 @@ cc_test(
         ":state_store",
     ],
 )
+
+cc_test(
+    name = "state_store_concurrency_test",
+    srcs = ["tests/state_store_concurrency_test.cpp"],
+    deps = [
+        ":state_store",
+        ":command_processor",
+    ],
+)
