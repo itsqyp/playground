@@ -78,4 +78,14 @@ namespace cevix
             rank);
     }
 
+    void HyperLogLog::clear()
+    {
+        std::fill(registers_.begin(), registers_.end(), 0);
+    }
+
+    std::size_t HyperLogLog::registerCount() const
+    {
+        return registerCount_;
+    }
+
 } // namespace cevix
