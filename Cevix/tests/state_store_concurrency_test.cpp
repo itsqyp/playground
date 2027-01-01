@@ -162,6 +162,105 @@ int main()
         std::cout << "Concurrent command processing test passed.\n";
     }
 
+    // ------------------------------------------------
+    // Test 5: Shard configuration
+    // ------------------------------------------------
+
+    {
+        cevix::StateStore defaultStore;
+        assert(defaultStore.shardCount() == 4);
+
+        cevix::StateStore customStore(8);
+        assert(customStore.shardCount() == 8);
+
+        std::cout << "Shard configuration test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 6: Invalid shard configuration
+    // ------------------------------------------------
+
+    {
+        bool exceptionThrown = false;
+
+        try
+        {
+            cevix::StateStore invalidStore(0);
+        }
+        catch (const std::invalid_argument &)
+        {
+            exceptionThrown = true;
+        }
+
+        assert(exceptionThrown);
+
+        std::cout << "Invalid shard configuration test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 7: Sharded storage operations
+    // ------------------------------------------------
+
+    {
+        cevix::StateStore shardedStore(4);
+
+        for (int i = 0; i < 1000; ++i)
+        {
+            shardedStore.set(
+                "key:" + std::to_string(i),
+                "value:" + std::to_string(i));
+        }
+
+        assert(shardedStore.size() == 1000);
+
+        for (int i = 0; i < 1000; ++i)
+        {
+            const std::string key = "key:" + std::to_string(i);
+
+            auto value = shardedStore.get(key);
+
+            assert(value.has_value());
+            assert(value.value() == "value:" + std::to_string(i));
+        }
+
+        std::cout << "Sharded storage operations test passed.\n";
+    }
+
+    // ------------------------------------------------
+    // Test 8: Sharded concurrent writes
+    // ------------------------------------------------
+
+    {
+        cevix::StateStore shardedStore(8);
+
+        std::vector<std::thread> threads;
+
+        for (int t = 0; t < threadCount; ++t)
+        {
+            threads.emplace_back([&shardedStore, t]()
+                                 {
+                for (int i = 0; i < operationsPerThread; ++i)
+                {
+                    const std::string key =
+                        "sharded:" + std::to_string(t) +
+                        ":" + std::to_string(i);
+
+                    shardedStore.set(key, std::to_string(i));
+                } });
+        }
+
+        for (auto &thread : threads)
+        {
+            thread.join();
+        }
+
+        assert(shardedStore.size() ==
+               static_cast<std::size_t>(
+                   threadCount * operationsPerThread));
+
+        std::cout << "Sharded concurrent writes test passed.\n";
+    }
+
     std::cout << "\nAll concurrency tests passed.\n";
 
     return 0;
