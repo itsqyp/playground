@@ -7,16 +7,17 @@
 
 using boost::asio::ip::tcp;
 
-int main() {
-    try {
+int main()
+{
+    try
+    {
         boost::asio::io_context ioContext;
 
         tcp::socket socket(ioContext);
 
         const tcp::endpoint endpoint(
             boost::asio::ip::make_address("127.0.0.1"),
-            8080
-        );
+            8080);
 
         std::cout << "Connecting to Cevix server...\n";
 
@@ -25,12 +26,11 @@ int main() {
         std::cout << "Connected successfully.\n";
 
         // Send the clock request.
-        const std::string request = "GET_TIME\n";
+        const std::string request = "GET_TIME|client-001\n";
 
         boost::asio::write(
             socket,
-            boost::asio::buffer(request)
-        );
+            boost::asio::buffer(request));
 
         // Receive the server response.
         boost::asio::streambuf response;
@@ -38,8 +38,7 @@ int main() {
         boost::asio::read_until(
             socket,
             response,
-            '\n'
-        );
+            '\n');
 
         std::istream responseStream(&response);
 
@@ -54,12 +53,12 @@ int main() {
 
         socket.shutdown(
             tcp::socket::shutdown_both,
-            ignored
-        );
+            ignored);
 
         socket.close(ignored);
     }
-    catch (const std::exception& error) {
+    catch (const std::exception &error)
+    {
         std::cerr << "Client error: "
                   << error.what() << '\n';
 
