@@ -1,34 +1,45 @@
-
 #ifndef CEVIX_CLOCK_SERVER_HPP
 #define CEVIX_CLOCK_SERVER_HPP
 
 #include "clock/clock_engine.hpp"
+#include "analytics/hyperloglog.hpp"
 
 #include <boost/asio.hpp>
 
-namespace cevix {
+#include <cstddef>
+#include <mutex>
+#include <string>
 
-class ClockServer {
-public:
-    explicit ClockServer(
-        ClockEngine& clock,
-        unsigned short port = 8080
-    );
+namespace cevix
+{
 
-    void start();
-    void stop();
+    class ClockServer
+    {
+    public:
+        explicit ClockServer(
+            ClockEngine &clock,
+            unsigned short port = 8080);
 
-private:
-    void acceptNext();
+        void start();
+        void stop();
 
-    ClockEngine& clock_;
-    unsigned short port_;
+        double estimatedUniqueClients() const;
 
-    boost::asio::io_context ioContext_;
-    boost::asio::ip::tcp::acceptor acceptor_;
-    boost::asio::steady_timer retryTimer_;
-    boost::asio::signal_set signals_;
-};
+    private:
+        void acceptNext();
+        void recordClient(const std::string &clientId);
+
+        ClockEngine &clock_;
+        unsigned short port_;
+
+        HyperLogLog clients_;
+        mutable std::mutex clientMutex_;
+
+        boost::asio::io_context ioContext_;
+        boost::asio::ip::tcp::acceptor acceptor_;
+        boost::asio::steady_timer retryTimer_;
+        boost::asio::signal_set signals_;
+    };
 
 } // namespace cevix
 
