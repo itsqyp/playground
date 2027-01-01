@@ -26,6 +26,7 @@ cc_library(
     includes = ["include"],
     deps = [
         ":clock_engine",
+        ":hyperloglog",
         "@boost.asio",
     ],
     copts = ["/std:c++17"],
@@ -43,7 +44,7 @@ cc_library(
     ],
     includes = ["include"],
     deps = [
-    ":replication_peer",
+        ":replication_peer",
     ],
     copts = ["/std:c++17"],
 )
@@ -95,7 +96,6 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
-
 cc_library(
     name = "replication_peer",
     hdrs = [
@@ -104,7 +104,6 @@ cc_library(
     includes = ["include"],
     copts = ["/std:c++17"],
 )
-
 
 cc_library(
     name = "remote_clock_node",
@@ -157,7 +156,6 @@ cc_binary(
     copts = ["/std:c++17"],
 )
 
-
 cc_binary(
     name = "clock_client",
     srcs = [
@@ -168,7 +166,6 @@ cc_binary(
     ],
     copts = ["/std:c++17"],
 )
-
 
 cc_binary(
     name = "replication_node",
@@ -206,7 +203,6 @@ cc_binary(
     copts = ["/std:c++17"],
 )
 
-
 cc_test(
     name = "clock_engine_test",
     srcs = [
@@ -218,7 +214,6 @@ cc_test(
     copts = ["/std:c++17"],
     size = "small",
 )
-
 
 cc_test(
     name = "replication_cluster_test",
