@@ -31,11 +31,21 @@ namespace cevix
 
         std::uint64_t result = offsetBasis;
 
+        // FNV-1a hashing.
         for (unsigned char byte : value)
         {
             result ^= byte;
             result *= prime;
         }
+
+        // MurmurHash3 64-bit finalizer.
+        result ^= result >> 33;
+        result *= 0xff51afd7ed558ccdULL;
+
+        result ^= result >> 33;
+        result *= 0xc4ceb9fe1a85ec53ULL;
+
+        result ^= result >> 33;
 
         return result;
     }
