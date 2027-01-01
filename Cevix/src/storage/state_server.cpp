@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include <utility>
-
+#include <csignal>
 namespace cevix
 {
     using boost::asio::ip::tcp;
