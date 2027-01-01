@@ -134,6 +134,13 @@ cc_library(
     copts = ["/std:c++17"],
 )
 
+cc_library(
+    name = "state_store",
+    srcs = ["src/storage/state_store.cpp"],
+    hdrs = ["include/storage/state_store.hpp"],
+    includes = ["include"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
@@ -237,4 +244,10 @@ cc_test(
         ":hyperloglog",
     ],
     copts = ["/std:c++17"],
+)
+
+cc_test(
+    name = "state_store_test",
+    srcs = ["tests/state_store_test.cpp"],
+    deps = [":state_store"],
 )
