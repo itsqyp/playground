@@ -123,6 +123,18 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "hyperloglog",
+    srcs = [
+        "src/analytics/hyperloglog.cpp",
+    ],
+    hdrs = [
+        "include/analytics/hyperloglog.hpp",
+    ],
+    includes = ["include"],
+    copts = ["/std:c++17"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
