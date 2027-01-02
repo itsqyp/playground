@@ -1,10 +1,11 @@
+
 #include "storage/state_store.hpp"
 
 #include <functional>
 #include <mutex>
 #include <stdexcept>
-#include <condition_variable>
 #include <thread>
+#include <condition_variable>
 #include <cstdint>
 
 namespace cevix
@@ -23,9 +24,30 @@ namespace cevix
         {
             shards_.push_back(std::make_unique<Shard>());
         }
+
+        // Start background expiration cleanup.
+        cleanupThread_ = std::thread(
+            &StateStore::cleanupLoop,
+            this);
     }
 
-    StateStore::Shard &StateStore::getShard(const std::string &key)
+    StateStore::~StateStore()
+    {
+        {
+            std::lock_guard<std::mutex> lock(cleanupMutex_);
+            stopping_ = true;
+        }
+
+        cleanupCondition_.notify_one();
+
+        if (cleanupThread_.joinable())
+        {
+            cleanupThread_.join();
+        }
+    }
+
+    StateStore::Shard &StateStore::getShard(
+        const std::string &key)
     {
         const std::size_t index =
             std::hash<std::string>{}(key) % shards_.size();
@@ -156,5 +178,85 @@ namespace cevix
     std::size_t StateStore::shardCount() const noexcept
     {
         return shards_.size();
+    }
+
+    std::int64_t StateStore::ttl(const std::string &key) const
+    {
+        const Shard &shard = getShard(key);
+        std::unique_lock lock(shard.mutex);
+
+        auto it = shard.data.find(key);
+
+        if (it == shard.data.end())
+        {
+            return -2;
+        }
+
+        if (isExpired(it->second))
+        {
+            shard.data.erase(it);
+            return -2;
+        }
+
+        if (!it->second.expiresAt.has_value())
+        {
+            return -1;
+        }
+
+        const auto remaining =
+            it->second.expiresAt.value() -
+            std::chrono::steady_clock::now();
+
+        return std::chrono::duration_cast<std::chrono::seconds>(
+                   remaining)
+            .count();
+    }
+
+    void StateStore::cleanupExpired()
+    {
+        const auto now = std::chrono::steady_clock::now();
+
+        for (const auto &shardPointer : shards_)
+        {
+            Shard &shard = *shardPointer;
+            std::unique_lock lock(shard.mutex);
+
+            for (auto it = shard.data.begin();
+                 it != shard.data.end();)
+            {
+                if (it->second.expiresAt.has_value() &&
+                    now >= it->second.expiresAt.value())
+                {
+                    it = shard.data.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+        }
+    }
+
+    void StateStore::cleanupLoop()
+    {
+        std::unique_lock<std::mutex> lock(cleanupMutex_);
+
+        while (!stopping_)
+        {
+            if (cleanupCondition_.wait_for(
+                    lock,
+                    std::chrono::seconds(1),
+                    [this]()
+                    { return stopping_; }))
+            {
+                break;
+            }
+
+            lock.unlock();
+
+            cleanupExpired();
+
+            lock.lock();
+        }
     }
 }
