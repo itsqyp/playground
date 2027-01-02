@@ -9,6 +9,10 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
+#include <cstdint>
 
 namespace cevix
 {
@@ -32,6 +36,13 @@ namespace cevix
 
         std::size_t shardCount() const noexcept;
 
+        ~StateStore();
+
+        StateStore(const StateStore &) = delete;
+        StateStore &operator=(const StateStore &) = delete;
+
+        std::int64_t ttl(const std::string &key) const;
+
     private:
         struct Entry
         {
@@ -51,6 +62,14 @@ namespace cevix
         const Shard &getShard(const std::string &key) const;
 
         static bool isExpired(const Entry &entry);
+
+        void cleanupExpired();
+        void cleanupLoop();
+
+        std::mutex cleanupMutex_;
+        std::condition_variable cleanupCondition_;
+        bool stopping_ = false;
+        std::thread cleanupThread_;
     };
 }
 
