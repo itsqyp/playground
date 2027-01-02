@@ -1,7 +1,9 @@
 #include "storage/command_processor.hpp"
 
+#include <chrono>
 #include <sstream>
-#include <utility>
+#include <stdexcept>
+#include <vector>
 
 namespace cevix
 {
@@ -10,11 +12,10 @@ namespace cevix
     {
     }
 
-    std::vector<std::string> CommandProcessor::tokenize(
-        const std::string &command) const
+    std::string CommandProcessor::execute(const std::string &command)
     {
-        std::vector<std::string> tokens;
         std::istringstream stream(command);
+        std::vector<std::string> tokens;
 
         std::string token;
 
@@ -23,73 +24,87 @@ namespace cevix
             tokens.push_back(token);
         }
 
-        return tokens;
-    }
-
-    std::string CommandProcessor::execute(const std::string &command)
-    {
-        const auto tokens = tokenize(command);
-
         if (tokens.empty())
         {
-            return "ERROR: Empty command";
+            return "ERR empty command";
         }
 
         const std::string &operation = tokens[0];
 
-        // SET key value
         if (operation == "SET")
         {
-            if (tokens.size() != 3)
+            if (tokens.size() != 3 && tokens.size() != 5)
             {
-                return "ERROR: Usage: SET key value";
+                return "ERR invalid SET syntax";
             }
 
-            store_.set(tokens[1], tokens[2]);
+            if (tokens.size() == 5 && tokens[3] != "EX")
+            {
+                return "ERR expected EX";
+            }
 
-            return "OK";
+            try
+            {
+                if (tokens.size() == 3)
+                {
+                    store_.set(tokens[1], tokens[2]);
+                }
+                else
+                {
+                    std::size_t position = 0;
+                    long long seconds = std::stoll(tokens[4], &position);
+
+                    if (position != tokens[4].size() || seconds <= 0)
+                    {
+                        return "ERR TTL must be a positive integer";
+                    }
+
+                    store_.set(
+                        tokens[1],
+                        tokens[2],
+                        std::chrono::seconds(seconds));
+                }
+
+                return "OK";
+            }
+            catch (const std::exception &)
+            {
+                return "ERR invalid TTL";
+            }
         }
 
-        // GET key
         if (operation == "GET")
         {
             if (tokens.size() != 2)
             {
-                return "ERROR: Usage: GET key";
+                return "ERR invalid GET syntax";
             }
 
             auto value = store_.get(tokens[1]);
 
-            if (!value.has_value())
-            {
-                return "(nil)";
-            }
-
-            return value.value();
+            return value.has_value() ? value.value() : "(nil)";
         }
 
-        // DEL key
         if (operation == "DEL")
         {
             if (tokens.size() != 2)
             {
-                return "ERROR: Usage: DEL key";
+                return "ERR invalid DEL syntax";
             }
 
             return store_.remove(tokens[1]) ? "1" : "0";
         }
 
-        // EXISTS key
         if (operation == "EXISTS")
         {
             if (tokens.size() != 2)
             {
-                return "ERROR: Usage: EXISTS key";
+                return "ERR invalid EXISTS syntax";
             }
 
             return store_.exists(tokens[1]) ? "1" : "0";
         }
 
-        return "ERROR: Unknown command";
+        return "ERR unknown command";
     }
 }
