@@ -34,6 +34,15 @@ int main()
     // DEL
     assert(processor.execute("DEL clock:status") == "1");
     assert(processor.execute("DEL clock:status") == "0");
+    assert(processor.execute("SET ttlkey value EX 10") == "OK");
+    assert(processor.execute("TTL ttlkey") == "10" ||
+           processor.execute("TTL ttlkey") == "9");
+
+    assert(processor.execute("SET permanent value") == "OK");
+    assert(processor.execute("TTL permanent") == "-1");
+
+    assert(processor.execute("TTL missing") == "-2");
+    assert(processor.execute("TTL") == "ERROR: Usage: TTL key");
 
     std::cout << "DEL test passed.\n";
 
