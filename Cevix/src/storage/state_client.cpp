@@ -40,18 +40,18 @@ namespace cevix
 
     void StateClient::disconnect()
     {
-        if (!socket_.is_open())
-        {
-            return;
-        }
-
         boost::system::error_code error;
 
-        socket_.shutdown(
-            boost::asio::ip::tcp::socket::shutdown_both,
-            error);
+        if (socket_.is_open())
+        {
+            socket_.shutdown(
+                boost::asio::ip::tcp::socket::shutdown_both,
+                error);
 
-        socket_.close(error);
+            socket_.close(error);
+        }
+
+        responseBuffer_.consume(responseBuffer_.size());
     }
 
     bool StateClient::isConnected() const
