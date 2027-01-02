@@ -21,10 +21,21 @@ namespace cevix
             return;
         }
 
-        boost::asio::ip::tcp::resolver resolver(ioContext_);
-        auto endpoints = resolver.resolve(host_, port_);
+        try
+        {
+            boost::asio::ip::tcp::resolver resolver(ioContext_);
+            auto endpoints = resolver.resolve(host_, port_);
 
-        boost::asio::connect(socket_, endpoints);
+            boost::asio::connect(socket_, endpoints);
+        }
+        catch (const boost::system::system_error &error)
+        {
+            disconnect();
+
+            throw std::runtime_error(
+                "Failed to connect to Cevix State Server: " +
+                std::string(error.what()));
+        }
     }
 
     void StateClient::disconnect()
