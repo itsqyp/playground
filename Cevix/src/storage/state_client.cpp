@@ -66,23 +66,34 @@ namespace cevix
             throw std::runtime_error("StateClient is not connected");
         }
 
-        const std::string request = command + "\n";
+        try
+        {
+            const std::string request = command + "\n";
 
-        boost::asio::write(
-            socket_,
-            boost::asio::buffer(request));
+            boost::asio::write(
+                socket_,
+                boost::asio::buffer(request));
 
-        boost::asio::read_until(
-            socket_,
-            responseBuffer_,
-            '\n');
+            boost::asio::read_until(
+                socket_,
+                responseBuffer_,
+                '\n');
 
-        std::istream responseStream(&responseBuffer_);
+            std::istream responseStream(&responseBuffer_);
 
-        std::string response;
-        std::getline(responseStream, response);
+            std::string response;
+            std::getline(responseStream, response);
 
-        return response;
+            return response;
+        }
+        catch (const boost::system::system_error &error)
+        {
+            disconnect();
+
+            throw std::runtime_error(
+                "StateClient request failed: " +
+                std::string(error.what()));
+        }
     }
 
     void StateClient::set(
