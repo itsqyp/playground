@@ -161,6 +161,16 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "state_client_lib",
+    srcs = ["src/storage/state_client.cpp"],
+    hdrs = ["include/storage/state_client.hpp"],
+    includes = ["include"],
+    deps = [
+        "@boost.asio",
+    ],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
@@ -234,6 +244,14 @@ cc_binary(
     name = "state_server",
     srcs = ["src/storage/state_server_main.cpp"],
     deps = [":state_server_lib"],
+)
+
+cc_binary(
+    name = "state_client",
+    srcs = ["src/storage/state_client_main.cpp"],
+    deps = [
+        ":state_client_lib",
+    ],
 )
 
 cc_test(
