@@ -171,6 +171,13 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "metrics_registry",
+    srcs = ["src/metrics/metrics_registry.cpp"],
+    hdrs = ["include/metrics/metrics_registry.hpp"],
+    includes = ["include"],
+)
+
 cc_binary(
     name = "cevix",
     srcs = [
@@ -325,4 +332,10 @@ cc_test(
         ":state_store",
         ":command_processor",
     ],
+)
+
+cc_test(
+    name = "metrics_registry_test",
+    srcs = ["tests/metrics_registry_test.cpp"],
+    deps = [":metrics_registry"],
 )
