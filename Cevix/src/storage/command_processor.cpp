@@ -1,3 +1,4 @@
+
 #include "storage/command_processor.hpp"
 
 #include <chrono>
@@ -26,7 +27,7 @@ namespace cevix
 
         if (tokens.empty())
         {
-            return "ERR empty command";
+            return "ERROR: Empty command";
         }
 
         const std::string &operation = tokens[0];
@@ -35,12 +36,12 @@ namespace cevix
         {
             if (tokens.size() != 3 && tokens.size() != 5)
             {
-                return "ERR invalid SET syntax";
+                return "ERROR: Usage: SET key value";
             }
 
             if (tokens.size() == 5 && tokens[3] != "EX")
             {
-                return "ERR expected EX";
+                return "ERROR: Usage: SET key value EX seconds";
             }
 
             try
@@ -56,7 +57,7 @@ namespace cevix
 
                     if (position != tokens[4].size() || seconds <= 0)
                     {
-                        return "ERR TTL must be a positive integer";
+                        return "ERROR: TTL must be a positive integer";
                     }
 
                     store_.set(
@@ -69,7 +70,7 @@ namespace cevix
             }
             catch (const std::exception &)
             {
-                return "ERR invalid TTL";
+                return "ERROR: invalid TTL";
             }
         }
 
@@ -77,7 +78,7 @@ namespace cevix
         {
             if (tokens.size() != 2)
             {
-                return "ERR invalid GET syntax";
+                return "ERROR: Usage: GET key";
             }
 
             auto value = store_.get(tokens[1]);
@@ -89,7 +90,7 @@ namespace cevix
         {
             if (tokens.size() != 2)
             {
-                return "ERR invalid DEL syntax";
+                return "ERROR: Usage: DEL key";
             }
 
             return store_.remove(tokens[1]) ? "1" : "0";
@@ -99,12 +100,12 @@ namespace cevix
         {
             if (tokens.size() != 2)
             {
-                return "ERR invalid EXISTS syntax";
+                return "ERROR: Usage: EXISTS key";
             }
 
             return store_.exists(tokens[1]) ? "1" : "0";
         }
 
-        return "ERR unknown command";
+        return "ERROR: Unknown command";
     }
 }
