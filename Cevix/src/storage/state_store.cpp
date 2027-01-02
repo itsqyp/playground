@@ -1,8 +1,8 @@
 #include "storage/state_store.hpp"
 
+#include <functional>
 #include <mutex>
 #include <stdexcept>
-#include <functional>
 
 namespace cevix
 {
@@ -39,23 +39,44 @@ namespace cevix
         return *shards_[index];
     }
 
+    bool StateStore::isExpired(const Entry &entry)
+    {
+        return entry.expiresAt.has_value() &&
+               std::chrono::steady_clock::now() >=
+                   entry.expiresAt.value();
+    }
+
     void StateStore::set(
         const std::string &key,
-        const std::string &value)
+        const std::string &value,
+        std::optional<std::chrono::seconds> ttl)
     {
+        if (ttl.has_value() && ttl->count() <= 0)
+        {
+            throw std::invalid_argument(
+                "TTL must be greater than zero");
+        }
+
+        Entry entry;
+        entry.value = value;
+
+        if (ttl.has_value())
+        {
+            entry.expiresAt =
+                std::chrono::steady_clock::now() + ttl.value();
+        }
+
         Shard &shard = getShard(key);
+        std::unique_lock lock(shard.mutex);
 
-        std::unique_lock<std::shared_mutex> lock(shard.mutex);
-
-        shard.data[key] = value;
+        shard.data[key] = std::move(entry);
     }
 
     std::optional<std::string> StateStore::get(
         const std::string &key) const
     {
         const Shard &shard = getShard(key);
-
-        std::shared_lock<std::shared_mutex> lock(shard.mutex);
+        std::unique_lock lock(shard.mutex);
 
         auto it = shard.data.find(key);
 
@@ -64,36 +85,50 @@ namespace cevix
             return std::nullopt;
         }
 
-        return it->second;
+        if (isExpired(it->second))
+        {
+            shard.data.erase(it);
+            return std::nullopt;
+        }
+
+        return it->second.value;
     }
 
     bool StateStore::remove(const std::string &key)
     {
         Shard &shard = getShard(key);
-
-        std::unique_lock<std::shared_mutex> lock(shard.mutex);
+        std::unique_lock lock(shard.mutex);
 
         return shard.data.erase(key) > 0;
     }
 
-    bool StateStore::exists(const std::string &key) const
+    bool StateStore::exists(const std::string &key)
     {
-        const Shard &shard = getShard(key);
-
-        std::shared_lock<std::shared_mutex> lock(shard.mutex);
-
-        return shard.data.find(key) != shard.data.end();
+        return get(key).has_value();
     }
 
     std::size_t StateStore::size() const
     {
         std::size_t total = 0;
 
-        for (const auto &shard : shards_)
+        for (const auto &shardPointer : shards_)
         {
-            std::shared_lock<std::shared_mutex> lock(shard->mutex);
+            const Shard &shard = *shardPointer;
+            std::unique_lock lock(shard.mutex);
 
-            total += shard->data.size();
+            for (auto it = shard.data.begin();
+                 it != shard.data.end();)
+            {
+                if (isExpired(it->second))
+                {
+                    it = shard.data.erase(it);
+                }
+                else
+                {
+                    ++total;
+                    ++it;
+                }
+            }
         }
 
         return total;
@@ -101,9 +136,7 @@ namespace cevix
 
     void StateStore::clear()
     {
-        // Lock every shard before clearing any of them.
         std::vector<std::unique_lock<std::shared_mutex>> locks;
-
         locks.reserve(shards_.size());
 
         for (const auto &shard : shards_)
