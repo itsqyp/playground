@@ -106,6 +106,16 @@ namespace cevix
             return store_.exists(tokens[1]) ? "1" : "0";
         }
 
+        if (operation == "TTL")
+        {
+            if (tokens.size() != 2)
+            {
+                return "ERROR: Usage: TTL key";
+            }
+
+            return std::to_string(store_.ttl(tokens[1]));
+        }
+
         return "ERROR: Unknown command";
     }
 }

@@ -3,6 +3,9 @@
 #include <functional>
 #include <mutex>
 #include <stdexcept>
+#include <condition_variable>
+#include <thread>
+#include <cstdint>
 
 namespace cevix
 {
